@@ -127,8 +127,8 @@ namespace MiotoCarRental.ViewModels
         }
 
         [BindProperty]
-        [Required(ErrorMessage = "Vui lòng nhập Họ và tên")]
-        [StringLength(100, ErrorMessage = "Họ và tên tối đa 100 ký tự")]
+        [Required(ErrorMessage = "Vui lòng nhập Tên tài khoản")]
+        [StringLength(100, ErrorMessage = "Tên tài khoản tối đa 100 ký tự")]
         public string FullName { get; set; } = string.Empty;
 
         [BindProperty]
