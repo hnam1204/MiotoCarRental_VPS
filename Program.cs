@@ -141,12 +141,12 @@ if (httpsRedirectionEnabled && !app.Environment.IsDevelopment())
 app.UseStaticFiles();
 app.UseRouting();
 
-// Kích hoạt Swagger UI cho tài liệu API
+// Kích hoạt Swagger JSON (/swagger/v1/swagger.json) & Official Swashbuckle UI (/swagger-ui)
 app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
     c.SwaggerEndpoint("/swagger/v1/swagger.json", "EcoBike API v1");
-    c.RoutePrefix = "swagger";
+    c.RoutePrefix = "swagger-ui";
 });
 
 // Thứ tự Middleware: Authentication -> Authorization

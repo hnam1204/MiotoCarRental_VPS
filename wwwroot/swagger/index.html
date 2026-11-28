@@ -9,35 +9,79 @@
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen">
   <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-30">
-    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <span class="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-black text-xs">
           OAS 3.1 • .NET 9.0 Minimal Web API
         </span>
-        <h1 class="font-extrabold text-lg text-white">EcoBike RESTful Web API Explorer</h1>
+        <h1 class="font-extrabold text-base sm:text-lg text-white">EcoBike RESTful Web API Explorer</h1>
       </div>
-      <div class="flex items-center gap-2.5 text-xs font-bold">
-        <a href="/react" class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 transition">
+      <div class="flex items-center gap-2 text-xs font-bold">
+        <a href="/swagger-ui" class="hidden sm:inline-flex px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 transition">
+          <i class="bi bi-shield-lock-fill mr-1"></i> Swagger UI Chuẩn
+        </a>
+        <a href="/react" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 transition">
           <i class="bi bi-filetype-jsx mr-1"></i> Mở ReactJS ClientApp
         </a>
-        <a href="/" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition">
+        <a href="/" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition">
           <i class="bi bi-house-door-fill mr-1"></i> Về Trang Chủ
         </a>
       </div>
     </div>
   </header>
 
-  <main class="max-w-6xl mx-auto px-4 py-8 space-y-4">
-    <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">Backend Architecture (Non-MVC)</div>
-        <div class="text-sm text-slate-300 mt-1">
-          ASP.NET Core 9.0 Minimal Web API (<code class="text-amber-300">Endpoints/EcoBikeEndpoints.cs</code>) + 3-Layer Services (<code class="text-amber-300">Services/</code>) + EF Core SQLite
+  <main class="max-w-6xl mx-auto px-4 py-8 space-y-5">
+    <!-- Bảng Xác Thực API Bearer Token (Bắt buộc nhập Token mới sử dụng được API) -->
+    <div class="bg-slate-800/90 border border-emerald-500/40 rounded-2xl p-5 space-y-4 shadow-lg">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-black uppercase tracking-wider text-emerald-400">
+              <i class="bi bi-key-fill mr-1"></i> Xác thực JWT Bearer Token (Bắt buộc)
+            </span>
+            <span id="auth-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+              <i class="bi bi-lock-fill"></i> Chưa nhập Token (401 Locked)
+            </span>
+          </div>
+          <p class="text-xs text-slate-300 mt-1">
+            Toàn bộ các Endpoint <code class="text-amber-300">/api/*</code> đều bị khóa bảo mật. Người dùng bắt buộc phải đăng nhập lấy Token (hoặc dán Token được cấp) mới có thể truy xuất dữ liệu.
+          </p>
         </div>
       </div>
-      <span class="px-3 py-1.5 rounded-xl bg-slate-900 text-xs font-mono text-emerald-400 border border-slate-700">
-        Base URL: /api
-      </span>
+
+      <!-- Cấp Token trực tiếp qua POST /api/auth/token -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-slate-700/80">
+        <div class="md:col-span-4">
+          <label class="block text-[11px] text-slate-400 font-semibold mb-1">1. Tạo Token qua POST /api/auth/token (Email)</label>
+          <input id="login-email" type="email" placeholder="Nhập email tài khoản..."
+                 class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="md:col-span-4">
+          <label class="block text-[11px] text-slate-400 font-semibold mb-1">Mật khẩu tài khoản</label>
+          <input id="login-password" type="password" placeholder="Nhập mật khẩu..."
+                 class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="md:col-span-4 flex items-end">
+          <button type="button" onclick="requestJwtToken()" class="w-full py-2 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition">
+            <i class="bi bi-lightning-charge-fill"></i> Lấy mã JWT Token
+          </button>
+        </div>
+      </div>
+
+      <!-- Ô Dán Bearer Token & Authorize -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <div class="relative flex-1">
+          <i class="bi bi-shield-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-400 text-xs"></i>
+          <input id="bearer-token-input" type="text" placeholder="2. Dán chuỗi JWT Bearer Token (eyJhbGciOi...) vào đây để mở khóa API..."
+                 class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-3 py-2.5 text-xs font-mono text-emerald-300 focus:outline-none focus:border-emerald-500" />
+        </div>
+        <button type="button" onclick="authorizeToken()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs transition shrink-0">
+          <i class="bi bi-unlock-fill mr-1"></i> Authorize (Mở khóa)
+        </button>
+        <button type="button" onclick="clearToken()" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-rose-600 text-slate-200 hover:text-white font-bold text-xs transition shrink-0">
+          <i class="bi bi-x-circle mr-1"></i> Xóa Token
+        </button>
+      </div>
     </div>
 
     <div id="endpoints" class="space-y-3"></div>
@@ -45,21 +89,21 @@
     <div class="bg-slate-950 border border-slate-800 rounded-2xl p-5">
       <div class="flex items-center justify-between mb-2">
         <span id="res-title" class="text-xs font-bold uppercase tracking-wider text-emerald-400">Kết quả JSON trả về trực tiếp từ .NET Core Web API</span>
-        <span id="res-status" class="px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-xs font-mono">HTTP 200 OK</span>
+        <span id="res-status" class="px-2.5 py-0.5 rounded bg-slate-800 text-slate-300 text-xs font-mono">Chờ gọi API</span>
       </div>
-      <pre id="res-body" class="text-xs font-mono text-emerald-300 overflow-x-auto max-h-96 p-4 bg-slate-900 rounded-xl border border-slate-800">Bấm nút "Try it out" ở bất kỳ API nào phía trên để xem dữ liệu JSON thực tế...</pre>
+      <pre id="res-body" class="text-xs font-mono text-emerald-300 overflow-x-auto max-h-96 p-4 bg-slate-900 rounded-xl border border-slate-800">Hãy nhập Bearer Token ở khung trên (hoặc bấm "Try it out" ngay để kiểm chứng cơ chế chặn 401 Unauthorized khi chưa có Token)...</pre>
     </div>
   </main>
 
   <script>
     const APIS = [
-      { method: 'GET', path: '/api/vehicles', desc: 'Lấy danh sách 16 xe máy điện đang hoạt động (Hỗ trợ lọc theo Category, City, Brand, GPLX A1)' },
-      { method: 'GET', path: '/api/vehicles?category=0', desc: 'Lọc riêng nhóm xe Học sinh / Sinh viên (<50km/h, Miễn bằng lái A1)' },
+      { method: 'GET', path: '/api/vehicles', desc: 'Lấy danh sách 12 xe máy điện đang hoạt động (Hỗ trợ tìm không dấu: ?search=hoc+sinh)' },
+      { method: 'GET', path: '/api/vehicles?search=hoc+sinh', desc: 'Tìm nhóm xe Học sinh / Sinh viên (<50km/h, Miễn bằng lái A1)' },
       { method: 'GET', path: '/api/vehicles/1', desc: 'Xem chi tiết thông số kỹ thuật 1 phương tiện theo ID' },
       { method: 'GET', path: '/api/stats', desc: 'Thống kê tổng quan hệ thống (Tổng xe, User, Đơn đặt, Doanh thu GMV, Hoa hồng sàn 15%)' },
-      { method: 'GET', path: '/api/coupons', desc: 'Lấy danh sách các Mã giảm giá (Discount Coupons) đang kích hoạt' },
+      { method: 'GET', path: '/api/coupons', desc: 'Lấy danh sách các Mã giảm giá động do Admin quản lý' },
       { method: 'GET', path: '/api/bookings', desc: 'Lấy danh sách các đơn đặt thuê xe máy điện mới nhất' },
-      { method: 'POST', path: '/api/bookings/calculate?vehicleId=1&days=3&couponCode=ECOBIKE50', desc: 'Tính phí thuê xe tự động + Bảo hiểm + Áp mã giảm giá (BookingService)' },
+      { method: 'POST', path: '/api/bookings/calculate?vehicleId=1&days=3&couponCode=XANH20', desc: 'Tính phí thuê xe tự động + Bảo hiểm + Áp mã giảm giá động' },
       { method: 'GET', path: '/api/stations', desc: 'Danh sách các Trạm sạc nhanh V-GREEN & Trạm đổi pin 24/7' }
     ];
 
@@ -76,19 +120,92 @@
           <code class="text-sm font-bold text-white">${api.path}</code>
           <span class="text-xs text-slate-400">${api.desc}</span>
         </div>
-        <button onclick="callApi('${api.method}', '${api.path}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition">
-          Try it out ▶
+        <button onclick="callApi('${api.method}', '${api.path}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center gap-1.5">
+          <i class="bi bi-lock-fill text-[11px] api-lock-icon"></i>
+          <span>Try it out ▶</span>
         </button>
       `;
       container.appendChild(div);
     });
 
+    function updateAuthBadge() {
+      const token = (localStorage.getItem('ecobike_api_token') || '').trim();
+      const input = document.getElementById('bearer-token-input');
+      const badge = document.getElementById('auth-badge');
+      if (input && token && !input.value) input.value = token;
+
+      if (token) {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        badge.innerHTML = '<i class="bi bi-unlock-fill"></i> Đã xác thực Bearer Token';
+        document.querySelectorAll('.api-lock-icon').forEach(el => { el.className = 'bi bi-unlock-fill text-[11px] api-lock-icon'; });
+      } else {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        badge.innerHTML = '<i class="bi bi-lock-fill"></i> Chưa nhập Token (401 Locked)';
+        document.querySelectorAll('.api-lock-icon').forEach(el => { el.className = 'bi bi-lock-fill text-[11px] api-lock-icon'; });
+      }
+    }
+
+    function authorizeToken() {
+      const val = (document.getElementById('bearer-token-input').value || '').trim().replace(/^Bearer\s+/i, '');
+      if (!val) {
+        alert('Vui lòng dán mã JWT Token vào ô trước khi bấm Authorize!');
+        return;
+      }
+      localStorage.setItem('ecobike_api_token', val);
+      document.getElementById('bearer-token-input').value = val;
+      updateAuthBadge();
+      callApi('GET', '/api/stats');
+    }
+
+    function clearToken() {
+      localStorage.removeItem('ecobike_api_token');
+      document.getElementById('bearer-token-input').value = '';
+      updateAuthBadge();
+      callApi('GET', '/api/stats');
+    }
+
+    async function requestJwtToken() {
+      const email = (document.getElementById('login-email').value || '').trim();
+      const password = (document.getElementById('login-password').value || '').trim();
+      document.getElementById('res-title').innerText = 'POST /api/auth/token';
+      document.getElementById('res-body').innerText = 'Đang xác thực tài khoản và tạo JWT Token...';
+
+      try {
+        const res = await fetch('/api/auth/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        document.getElementById('res-status').innerText = `HTTP ${res.status}`;
+        const data = await res.json();
+        document.getElementById('res-body').innerText = JSON.stringify(data, null, 2);
+
+        if (res.ok && data.accessToken) {
+          document.getElementById('bearer-token-input').value = data.accessToken;
+          localStorage.setItem('ecobike_api_token', data.accessToken);
+          updateAuthBadge();
+        }
+      } catch (err) {
+        document.getElementById('res-body').innerText = 'Lỗi: ' + err.message;
+      }
+    }
+
     async function callApi(method, path) {
       document.getElementById('res-title').innerText = `${method} ${path}`;
       document.getElementById('res-body').innerText = 'Đang gọi API...';
+      const token = (localStorage.getItem('ecobike_api_token') || '').trim();
+      const headers = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
       try {
-        const res = await fetch(path, { method });
-        document.getElementById('res-status').innerText = `HTTP ${res.status}`;
+        const res = await fetch(path, { method, headers });
+        const statusEl = document.getElementById('res-status');
+        statusEl.innerText = `HTTP ${res.status}`;
+        statusEl.className = res.ok
+          ? 'px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-xs font-mono'
+          : 'px-2.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-xs font-mono';
         const data = await res.json();
         document.getElementById('res-body').innerText = JSON.stringify(data, null, 2);
       } catch (err) {
@@ -96,6 +213,7 @@
       }
     }
 
+    updateAuthBadge();
     callApi('GET', '/api/stats');
   </script>
 </body>

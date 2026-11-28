@@ -27,6 +27,9 @@
     const formatVnd = (n) => Number(n || 0).toLocaleString('vi-VN') + 'đ';
 
     function App() {
+      const [apiToken, setApiToken] = useState(() => localStorage.getItem('ecobike_api_token') || '');
+      const [tokenInput, setTokenInput] = useState(() => localStorage.getItem('ecobike_api_token') || '');
+      const [authError, setAuthError] = useState('');
       const [vehicles, setVehicles] = useState([]);
       const [coupons, setCoupons] = useState([]);
       const [loading, setLoading] = useState(true);
@@ -38,39 +41,66 @@
       const [couponCode, setCouponCode] = useState('');
       const [quote, setQuote] = useState(null);
 
-      useEffect(() => {
-        fetch('/api/coupons')
-          .then(r => r.json())
-          .then(setCoupons)
-          .catch(console.error);
-      }, []);
+      const authHeaders = apiToken ? { 'Authorization': `Bearer ${apiToken}` } : {};
+
+      const applyToken = (e) => {
+        e.preventDefault();
+        const cleaned = tokenInput.trim().replace(/^Bearer\s+/i, '');
+        localStorage.setItem('ecobike_api_token', cleaned);
+        setApiToken(cleaned);
+      };
 
       useEffect(() => {
+        if (!apiToken) {
+          setCoupons([]);
+          return;
+        }
+        fetch('/api/coupons', { headers: authHeaders })
+          .then(r => r.ok ? r.json() : [])
+          .then(d => setCoupons(Array.isArray(d) ? d : []))
+          .catch(() => setCoupons([]));
+      }, [apiToken]);
+
+      useEffect(() => {
+        if (!apiToken) {
+          setVehicles([]);
+          setAuthError('Vui lòng nhập mã API Bearer Token (lấy từ /swagger hoặc /Admin) để truy xuất dữ liệu xe.');
+          setLoading(false);
+          return;
+        }
         setLoading(true);
         const params = new URLSearchParams();
         if (category !== '') params.append('category', category);
         if (city) params.append('city', city);
         if (search) params.append('search', search);
 
-        fetch(`/api/vehicles?${params.toString()}`)
-          .then(r => r.json())
-          .then(data => setVehicles(data))
-          .catch(console.error)
+        fetch(`/api/vehicles?${params.toString()}`, { headers: authHeaders })
+          .then(async r => {
+            const data = await r.json();
+            if (!r.ok || !Array.isArray(data)) {
+              setVehicles([]);
+              setAuthError(data?.message || 'Token không hợp lệ hoặc đã hết hạn (401 Unauthorized).');
+            } else {
+              setAuthError('');
+              setVehicles(data);
+            }
+          })
+          .catch(() => setVehicles([]))
           .finally(() => setLoading(false));
-      }, [category, city, search]);
+      }, [category, city, search, apiToken]);
 
       useEffect(() => {
-        if (!selectedVehicle) return;
+        if (!selectedVehicle || !apiToken) return;
         const params = new URLSearchParams({
           vehicleId: String(selectedVehicle.id),
           days: String(days),
           couponCode: couponCode || ''
         });
-        fetch(`/api/bookings/calculate?${params.toString()}`, { method: 'POST' })
-          .then(r => r.json())
+        fetch(`/api/bookings/calculate?${params.toString()}`, { method: 'POST', headers: authHeaders })
+          .then(r => r.ok ? r.json() : null)
           .then(setQuote)
           .catch(console.error);
-      }, [selectedVehicle, days, couponCode]);
+      }, [selectedVehicle, days, couponCode, apiToken]);
 
       return (
         <div className="min-h-screen flex flex-col">
@@ -92,6 +122,31 @@
           </header>
 
           <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-8 space-y-6">
+            <form onSubmit={applyToken} className="bg-slate-900 text-white rounded-xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shadow-sm">
+              <div className="text-xs font-bold text-emerald-400 shrink-0">
+                <i className="bi bi-key-fill mr-1"></i> API Bearer Token:
+              </div>
+              <input
+                type="text"
+                value={tokenInput}
+                onChange={(e) => setTokenInput(e.target.value)}
+                placeholder="Dán mã JWT Bearer Token (lấy từ /swagger hoặc trang /Admin) để kết nối API..."
+                className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-emerald-300 focus:outline-none focus:border-emerald-500"
+              />
+              <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0">
+                Xác thực Token
+              </button>
+              <a href="/swagger" className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold text-center shrink-0">
+                Lấy Token tại /swagger
+              </a>
+            </form>
+
+            {authError && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 text-xs font-semibold flex items-center gap-2">
+                <i className="bi bi-shield-lock-fill text-amber-600 text-base"></i>
+                <span>{authError}</span>
+              </div>
+            )}
             <section className="bg-white rounded-xl p-5 border border-gray-200 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
