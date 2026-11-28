@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MiotoCarRental.Data;
+using MiotoCarRental.Helpers;
+using MiotoCarRental.Models;
 using MiotoCarRental.Models.Entities;
 using MiotoCarRental.Services;
 using MiotoCarRental.ViewModels;
@@ -24,29 +26,83 @@ namespace MiotoCarRental.Endpoints
             app.MapGet("/Admin/Index", () => Results.Redirect("/Admin"));
 
             // =========================================================================
-            // 1. RESTful JSON APIs (.NET Core 9 Web API Layer cho ReactJS Frontend)
+            // 1. RESTful JSON APIs (.NET Core 9 Web API Layer - Bảo vệ bằng JWT Bearer Token)
             // =========================================================================
             app.MapGet("/swagger", () => Results.Redirect("/swagger/index.html"));
             app.MapGet("/api-docs", () => Results.Redirect("/swagger/index.html"));
             app.MapGet("/react", () => Results.Redirect("/react/index.html"));
 
-            var api = app.MapGroup("/api");
+            // Endpoint công khai duy nhất để xác thực tài khoản và cấp mã JWT Bearer Token
+            app.MapPost("/api/auth/token", async (MiotoDbContext db, IPasswordService passwordService, IApiTokenService tokenService, [FromBody] ApiTokenRequestDto req) =>
+            {
+                if (string.IsNullOrWhiteSpace(req.Email) || string.IsNullOrWhiteSpace(req.Password))
+                {
+                    return Results.BadRequest(new { success = false, message = "Vui lòng nhập đầy đủ Email và Password để nhận API Token." });
+                }
+
+                var user = await db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == req.Email.Trim().ToLower());
+                if (user == null)
+                {
+                    return Results.Json(new { success = false, message = "Tài khoản hoặc mật khẩu không chính xác." }, statusCode: 401);
+                }
+
+                var verify = passwordService.VerifyAndUpgrade(user, req.Password.Trim());
+                if (verify == Microsoft.AspNetCore.Identity.PasswordVerificationResult.Failed)
+                {
+                    return Results.Json(new { success = false, message = "Tài khoản hoặc mật khẩu không chính xác." }, statusCode: 401);
+                }
+
+                if (verify == Microsoft.AspNetCore.Identity.PasswordVerificationResult.SuccessRehashNeeded)
+                {
+                    await db.SaveChangesAsync();
+                }
+
+                var jwt = tokenService.GenerateToken(user);
+                return Results.Ok(new
+                {
+                    success = true,
+                    tokenType = "Bearer",
+                    accessToken = jwt,
+                    expiresIn = 86400,
+                    user = new
+                    {
+                        user.Id,
+                        user.FullName,
+                        user.Email,
+                        Role = user.Role.ToString()
+                    },
+                    guide = "Sao chép chuỗi accessToken ở trên -> bấm nút 'Authorize' (biểu tượng ổ khóa ở góc trên bên phải Swagger) -> dán Token vào để mở khóa toàn bộ API."
+                });
+            }).AllowAnonymous().DisableAntiforgery();
+
+            // Nhóm API bắt buộc xác thực bằng Bearer Token (phải nhập Token mới sử dụng được)
+            var api = app.MapGroup("/api").RequireAuthorization(new AuthorizeAttribute
+            {
+                AuthenticationSchemes = ApiBearerDefaults.AuthenticationScheme
+            });
 
             api.MapGet("/vehicles", async (MiotoDbContext db, VehicleCategory? category, string? city, string? brand, bool? requiresLicense, decimal? maxPrice, string? search) =>
             {
                 var query = db.Vehicles.Where(v => v.Status == VehicleStatus.Active).AsQueryable();
                 if (category.HasValue) query = query.Where(v => v.Category == category.Value);
-                if (!string.IsNullOrWhiteSpace(city)) query = query.Where(v => v.City.Contains(city));
-                if (!string.IsNullOrWhiteSpace(brand)) query = query.Where(v => v.Brand.Contains(brand));
                 if (requiresLicense.HasValue) query = query.Where(v => v.RequiresLicenseA1 == requiresLicense.Value);
                 if (maxPrice.HasValue && maxPrice.Value > 0) query = query.Where(v => v.PricePerDay <= maxPrice.Value);
+
+                var vehicles = await query.ToListAsync();
+                if (!string.IsNullOrWhiteSpace(city))
+                {
+                    vehicles = vehicles.Where(v => VietnameseSearchHelper.MatchesText(v.City, city) || VietnameseSearchHelper.MatchesText(v.Address, city)).ToList();
+                }
+                if (!string.IsNullOrWhiteSpace(brand))
+                {
+                    vehicles = vehicles.Where(v => VietnameseSearchHelper.MatchesText(v.Brand, brand)).ToList();
+                }
                 if (!string.IsNullOrWhiteSpace(search))
                 {
-                    var kw = search.Trim().ToLower();
-                    query = query.Where(v => v.Brand.ToLower().Contains(kw) || v.Model.ToLower().Contains(kw) || v.City.ToLower().Contains(kw));
+                    vehicles = vehicles.Where(v => VietnameseSearchHelper.MatchesVehicle(v, search)).ToList();
                 }
 
-                var list = await query.Select(v => new
+                var list = vehicles.Select(v => new
                 {
                     v.Id,
                     v.Brand,
@@ -66,12 +122,12 @@ namespace MiotoCarRental.Endpoints
                     v.InstantBooking,
                     v.ThumbnailUrl,
                     v.LimitKmPerDay
-                }).ToListAsync();
+                }).OrderBy(v => v.PricePerDay);
 
-                return Results.Ok(list.OrderBy(v => v.PricePerDay));
+                return Results.Ok(list);
             });
 
-            api.MapGet("/sync-vehicle-images", (MiotoDbContext db) =>
+            api.MapGet("/sync-vehicle-images", [Authorize(AuthenticationSchemes = ApiBearerDefaults.AuthenticationScheme, Roles = "Admin")] (MiotoDbContext db) =>
             {
                 DbInitializer.Initialize(db);
                 return Results.Ok(new { success = true, message = "Đã làm sạch và cập nhật hình ảnh chính hãng 100% cho toàn bộ xe máy điện!" });
@@ -127,14 +183,24 @@ namespace MiotoCarRental.Endpoints
                 });
             });
 
-            api.MapGet("/coupons", () =>
+            api.MapGet("/coupons", async (MiotoDbContext db) =>
             {
-                var coupons = new[]
-                {
-                    new { Id = 1, Code = "ECOBIKE50", Description = "Giảm 50% tối đa 50.000đ cho chuyến đầu tiên", DiscountPercent = 50, MaxDiscountAmount = 50000m },
-                    new { Id = 2, Code = "SINHVIEN20", Description = "Ưu đãi 20% tối đa 40.000đ dành cho Học sinh - Sinh viên", DiscountPercent = 20, MaxDiscountAmount = 40000m },
-                    new { Id = 3, Code = "GREEN10", Description = "Giảm 10% tối đa 100.000đ cho hành trình xanh", DiscountPercent = 10, MaxDiscountAmount = 100000m }
-                };
+                var coupons = await db.DiscountCoupons
+                    .Where(c => c.IsActive && c.ExpiryDate >= DateTime.Today && (c.UsageLimit <= 0 || c.UsedCount < c.UsageLimit))
+                    .OrderBy(c => c.Id)
+                    .Select(c => new
+                    {
+                        c.Id,
+                        c.Code,
+                        c.Title,
+                        c.Description,
+                        c.BadgeLabel,
+                        c.DiscountPercent,
+                        c.MaxDiscountAmount,
+                        c.MinRentalDays,
+                        c.ExpiryDate
+                    })
+                    .ToListAsync();
                 return Results.Ok(coupons);
             });
 
@@ -176,10 +242,12 @@ namespace MiotoCarRental.Endpoints
 
                 if (!string.IsNullOrWhiteSpace(couponCode))
                 {
-                    var code = couponCode.Trim().ToUpper();
-                    if (code == "ECOBIKE50") discount = Math.Min(Math.Round(rentalFee * 0.50m, 0), 50000m);
-                    else if (code == "SINHVIEN20") discount = Math.Min(Math.Round(rentalFee * 0.20m, 0), 40000m);
-                    else if (code == "GREEN10") discount = Math.Min(Math.Round(rentalFee * 0.10m, 0), 100000m);
+                    var code = couponCode.Trim().ToUpperInvariant();
+                    var dbCoupon = await db.DiscountCoupons.FirstOrDefaultAsync(c => c.Code == code);
+                    if (dbCoupon != null)
+                    {
+                        discount = dbCoupon.CalculateDiscount(rentalFee, validDays, out _);
+                    }
                 }
 
                 decimal totalAmount = rentalFee + insuranceFee - discount;
@@ -370,31 +438,32 @@ namespace MiotoCarRental.Endpoints
                     ? http.Request.Form["PromoCode"].ToString().Trim().ToUpperInvariant() 
                     : "";
 
-                decimal discountPercent = 0;
-                if (promoCode == "ECOBIKE10") discountPercent = 0.10m;
-                else if (promoCode == "SINHVIEN15") discountPercent = 0.15m;
-                else if (promoCode == "XANH20") discountPercent = 0.20m;
-
-                if (discountPercent > 0)
+                if (!string.IsNullOrEmpty(promoCode))
                 {
+                    var dbCoupon = await db.DiscountCoupons.FirstOrDefaultAsync(c => c.Code == promoCode);
                     var dbBooking = await db.Bookings.FindAsync(result.Booking.Id);
-                    if (dbBooking != null)
+                    if (dbCoupon != null && dbBooking != null)
                     {
-                        decimal discountAmount = Math.Round(dbBooking.RentalFee * discountPercent, 0);
-                        dbBooking.RentalFee = Math.Max(0, dbBooking.RentalFee - discountAmount);
-                        dbBooking.TotalAmount = dbBooking.RentalFee + dbBooking.InsuranceFee + dbBooking.DeliveryFee;
-                        dbBooking.DepositAmount = Math.Round(dbBooking.TotalAmount * 0.3m, 0);
-                        await db.SaveChangesAsync();
+                        decimal discountAmount = dbCoupon.CalculateDiscount(dbBooking.RentalFee, dbBooking.TotalDays, out var couponErr);
+                        if (discountAmount > 0 && couponErr == null)
+                        {
+                            dbBooking.RentalFee = Math.Max(0, dbBooking.RentalFee - discountAmount);
+                            dbBooking.TotalAmount = dbBooking.RentalFee + dbBooking.InsuranceFee + dbBooking.DeliveryFee;
+                            dbBooking.DepositAmount = Math.Round(dbBooking.TotalAmount * 0.3m, 0);
+                            dbCoupon.UsedCount += 1;
+                            await db.SaveChangesAsync();
+
+                            SetTempMessage(http, "SuccessMessage", $"Tạo đơn thành công và áp dụng mã ưu đãi {promoCode} (-{discountAmount:N0}đ)! Vui lòng thanh toán cọc giữ chỗ.");
+                            return Results.Redirect($"/Bookings/Details/{result.Booking.Id}?voucher={promoCode}");
+                        }
                     }
-                    SetTempMessage(http, "SuccessMessage", $"Tạo đơn thành công và áp dụng mã ưu đãi {promoCode}! Vui lòng thanh toán cọc giữ chỗ.");
-                    return Results.Redirect($"/Bookings/Details/{result.Booking.Id}?voucher={promoCode}");
                 }
 
                 SetTempMessage(http, "SuccessMessage", "Tạo đơn đặt xe thành công! Vui lòng thanh toán cọc giữ chỗ.");
                 return Results.Redirect($"/Bookings/Details/{result.Booking.Id}");
             }).DisableAntiforgery();
 
-            // API Áp dụng mã Voucher khuyến mãi cho đơn đặt xe
+            // API Áp dụng mã Voucher khuyến mãi động từ CSDL cho đơn đặt xe
             app.MapPost("/Bookings/ApplyVoucher", [Authorize] async (HttpContext http, MiotoDbContext db, [FromForm] int bookingId, [FromForm] string? voucherCode) =>
             {
                 var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -414,43 +483,37 @@ namespace MiotoCarRental.Endpoints
                 }
 
                 var code = (voucherCode ?? "").Trim().ToUpperInvariant();
-                decimal discountPercent = 0;
-                string discountTitle = "";
-
-                if (code == "ECOBIKE10")
+                var dbCoupon = await db.DiscountCoupons.FirstOrDefaultAsync(c => c.Code == code);
+                if (dbCoupon == null)
                 {
-                    discountPercent = 0.10m;
-                    discountTitle = "Giảm 10% đơn thuê đầu";
-                }
-                else if (code == "SINHVIEN15")
-                {
-                    discountPercent = 0.15m;
-                    discountTitle = "Ưu đãi Học sinh - SV (Giảm 15%)";
-                }
-                else if (code == "XANH20")
-                {
-                    discountPercent = 0.20m;
-                    discountTitle = "Thuê từ 3 ngày giảm 20%";
-                }
-                else
-                {
-                    SetTempMessage(http, "ErrorMessage", $"Mã ưu đãi '{voucherCode}' không hợp lệ hoặc đã hết hạn.");
+                    SetTempMessage(http, "ErrorMessage", $"Mã ưu đãi '{voucherCode}' không tồn tại trên hệ thống.");
                     return Results.Redirect($"/Bookings/Details/{bookingId}");
                 }
 
-                // Tính toán giá trị chiết khấu dựa trên đơn giá ngày & số ngày thuê gốc
-                decimal originalRentalFee = booking.Vehicle.PricePerDay * booking.TotalDays;
-                decimal discountAmount = Math.Round(originalRentalFee * discountPercent, 0);
+                decimal originalRentalFee = booking.Vehicle != null ? booking.Vehicle.PricePerDay * booking.TotalDays : booking.RentalFee;
+                decimal discountAmount = dbCoupon.CalculateDiscount(originalRentalFee, booking.TotalDays, out var couponError);
+                if (couponError != null || discountAmount <= 0)
+                {
+                    SetTempMessage(http, "ErrorMessage", couponError ?? $"Mã ưu đãi '{code}' không áp dụng được cho đơn hàng này.");
+                    return Results.Redirect($"/Bookings/Details/{bookingId}");
+                }
+
                 decimal newRentalFee = Math.Max(0, originalRentalFee - discountAmount);
                 decimal newTotalAmount = newRentalFee + booking.InsuranceFee + booking.DeliveryFee;
                 decimal newDepositAmount = Math.Round(newTotalAmount * 0.3m, 0);
+
+                // Chỉ cộng lượt dùng nếu đơn hàng trước đó chưa giảm giá
+                if (booking.RentalFee >= originalRentalFee)
+                {
+                    dbCoupon.UsedCount += 1;
+                }
 
                 booking.RentalFee = newRentalFee;
                 booking.TotalAmount = newTotalAmount;
                 booking.DepositAmount = newDepositAmount;
                 await db.SaveChangesAsync();
 
-                SetTempMessage(http, "SuccessMessage", $"Áp dụng thành công mã {code} ({discountTitle})! Tiền cọc giữ chỗ đã giảm còn {newDepositAmount:N0} đ.");
+                SetTempMessage(http, "SuccessMessage", $"Áp dụng thành công mã {code} ({dbCoupon.Title})! Đã giảm {discountAmount:N0} đ, tiền cọc giữ chỗ còn {newDepositAmount:N0} đ.");
                 return Results.Redirect($"/Bookings/Details/{bookingId}?voucher={code}");
             }).DisableAntiforgery();
 
@@ -569,8 +632,8 @@ namespace MiotoCarRental.Endpoints
                 return Results.Json(new { RspCode = "00", Message = "Confirm Success" });
             });
 
-            // API kiểm tra trạng thái thanh toán đơn hàng thời gian thực (Real-time Polling)
-            app.MapGet("/api/bookings/{id:int}/status", async (int id, MiotoDbContext db) =>
+            // API kiểm tra trạng thái thanh toán đơn hàng thời gian thực (Chấp nhận Cookie từ trang thanh toán hoặc Bearer Token)
+            app.MapGet("/api/bookings/{id:int}/status", [Authorize(AuthenticationSchemes = $"{CookieAuthenticationDefaults.AuthenticationScheme},{ApiBearerDefaults.AuthenticationScheme}")] async (int id, MiotoDbContext db) =>
             {
                 var booking = await db.Bookings.FindAsync(id);
                 if (booking == null) return Results.NotFound();
@@ -592,7 +655,7 @@ namespace MiotoCarRental.Endpoints
                 });
             });
 
-            // API Webhook tiếp nhận biến động số dư ngân hàng thực tế từ SePay / Casso (MBBank)
+            // API Webhook tiếp nhận biến động số dư ngân hàng thực tế từ SePay / Casso (MBBank - Xác thực bằng SePay Apikey)
             app.MapPost("/api/sepay/webhook", async (HttpContext http, MiotoDbContext db, IBookingService bookingService, ISepayService sepayService, [FromBody] SepayWebhookPayload payload) =>
             {
                 string? authHeader = http.Request.Headers["Authorization"].FirstOrDefault();
@@ -615,10 +678,10 @@ namespace MiotoCarRental.Endpoints
                 }
 
                 return Results.Ok(new { success = false, message = result.Message });
-            });
+            }).AllowAnonymous();
 
-            // API kiểm thử kích hoạt mô phỏng Webhook SePay (Dành cho Demo / Thuyết trình)
-            app.MapPost("/api/sepay/test-webhook/{bookingId:int}", async (int bookingId, HttpContext http, MiotoDbContext db, IBookingService bookingService) =>
+            // API kiểm thử kích hoạt mô phỏng Webhook SePay (Bắt buộc xác thực Bearer Token trên Swagger)
+            app.MapPost("/api/sepay/test-webhook/{bookingId:int}", [Authorize(AuthenticationSchemes = ApiBearerDefaults.AuthenticationScheme)] async (int bookingId, HttpContext http, MiotoDbContext db, IBookingService bookingService) =>
             {
                 var booking = await db.Bookings.FindAsync(bookingId);
                 if (booking == null) return Results.NotFound();
@@ -940,6 +1003,128 @@ namespace MiotoCarRental.Endpoints
                     SetTempMessage(http, "SuccessMessage", $"Phân quyền thành công! [{user.FullName}] đã chuyển từ [{oldRole}] sang [{newRole}].");
                 }
                 return Results.Redirect("/Admin");
+            }).DisableAntiforgery();
+
+            // Quản lý Mã giảm giá (Discount Coupons CRUD tại trang Admin)
+            app.MapPost("/Admin/CreateCoupon", [Authorize(Roles = "Admin")] async (
+                HttpContext http,
+                MiotoDbContext db,
+                [FromForm] string code,
+                [FromForm] string title,
+                [FromForm] string? description,
+                [FromForm] string? badgeLabel,
+                [FromForm] int discountPercent,
+                [FromForm] decimal maxDiscountAmount,
+                [FromForm] int minRentalDays,
+                [FromForm] int usageLimit,
+                [FromForm] DateTime expiryDate) =>
+            {
+                var cleanCode = (code ?? "").Trim().ToUpperInvariant().Replace(" ", "");
+                if (string.IsNullOrWhiteSpace(cleanCode) || string.IsNullOrWhiteSpace(title))
+                {
+                    SetTempMessage(http, "ErrorMessage", "Vui lòng nhập đầy đủ Mã Code và Tên chương trình khuyến mãi.");
+                    return Results.Redirect("/Admin#coupons");
+                }
+
+                if (await db.DiscountCoupons.AnyAsync(c => c.Code == cleanCode))
+                {
+                    SetTempMessage(http, "ErrorMessage", $"Mã giảm giá '{cleanCode}' đã tồn tại trên hệ thống!");
+                    return Results.Redirect("/Admin#coupons");
+                }
+
+                var coupon = new DiscountCoupon
+                {
+                    Code = cleanCode,
+                    Title = title.Trim(),
+                    Description = string.IsNullOrWhiteSpace(description) ? "Áp dụng cho xe máy điện trên toàn sàn" : description.Trim(),
+                    BadgeLabel = string.IsNullOrWhiteSpace(badgeLabel) ? "ƯU ĐÃI" : badgeLabel.Trim().ToUpperInvariant(),
+                    DiscountPercent = Math.Clamp(discountPercent, 1, 100),
+                    MaxDiscountAmount = Math.Max(0m, maxDiscountAmount),
+                    MinRentalDays = Math.Max(1, minRentalDays),
+                    UsageLimit = Math.Max(1, usageLimit),
+                    UsedCount = 0,
+                    ExpiryDate = expiryDate == default ? DateTime.Today.AddMonths(3) : expiryDate,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                db.DiscountCoupons.Add(coupon);
+                await db.SaveChangesAsync();
+                SetTempMessage(http, "SuccessMessage", $"Đã tạo và phát hành mã giảm giá [{coupon.Code}] (-{coupon.DiscountPercent}%) thành công!");
+                return Results.Redirect("/Admin#coupons");
+            }).DisableAntiforgery();
+
+            app.MapPost("/Admin/UpdateCoupon", [Authorize(Roles = "Admin")] async (
+                HttpContext http,
+                MiotoDbContext db,
+                [FromForm] int couponId,
+                [FromForm] string code,
+                [FromForm] string title,
+                [FromForm] string? description,
+                [FromForm] string? badgeLabel,
+                [FromForm] int discountPercent,
+                [FromForm] decimal maxDiscountAmount,
+                [FromForm] int minRentalDays,
+                [FromForm] int usageLimit,
+                [FromForm] DateTime expiryDate) =>
+            {
+                var coupon = await db.DiscountCoupons.FindAsync(couponId);
+                if (coupon == null)
+                {
+                    SetTempMessage(http, "ErrorMessage", "Không tìm thấy mã giảm giá cần cập nhật.");
+                    return Results.Redirect("/Admin#coupons");
+                }
+
+                var cleanCode = (code ?? "").Trim().ToUpperInvariant().Replace(" ", "");
+                if (!string.IsNullOrEmpty(cleanCode) && cleanCode != coupon.Code)
+                {
+                    if (await db.DiscountCoupons.AnyAsync(c => c.Code == cleanCode && c.Id != couponId))
+                    {
+                        SetTempMessage(http, "ErrorMessage", $"Mã '{cleanCode}' đã trùng với mã giảm giá khác!");
+                        return Results.Redirect("/Admin#coupons");
+                    }
+                    coupon.Code = cleanCode;
+                }
+
+                if (!string.IsNullOrWhiteSpace(title)) coupon.Title = title.Trim();
+                if (!string.IsNullOrWhiteSpace(description)) coupon.Description = description.Trim();
+                if (!string.IsNullOrWhiteSpace(badgeLabel)) coupon.BadgeLabel = badgeLabel.Trim().ToUpperInvariant();
+                coupon.DiscountPercent = Math.Clamp(discountPercent, 1, 100);
+                coupon.MaxDiscountAmount = Math.Max(0m, maxDiscountAmount);
+                coupon.MinRentalDays = Math.Max(1, minRentalDays);
+                coupon.UsageLimit = Math.Max(1, usageLimit);
+                if (expiryDate != default) coupon.ExpiryDate = expiryDate;
+
+                await db.SaveChangesAsync();
+                SetTempMessage(http, "SuccessMessage", $"Đã cập nhật thông tin mã giảm giá [{coupon.Code}] thành công!");
+                return Results.Redirect("/Admin#coupons");
+            }).DisableAntiforgery();
+
+            app.MapPost("/Admin/ToggleCoupon", [Authorize(Roles = "Admin")] async (HttpContext http, MiotoDbContext db, [FromForm] int couponId) =>
+            {
+                var coupon = await db.DiscountCoupons.FindAsync(couponId);
+                if (coupon != null)
+                {
+                    coupon.IsActive = !coupon.IsActive;
+                    await db.SaveChangesAsync();
+                    SetTempMessage(http, "SuccessMessage", coupon.IsActive
+                        ? $"Đã kích hoạt lại mã giảm giá [{coupon.Code}]."
+                        : $"Đã tạm khóa mã giảm giá [{coupon.Code}].");
+                }
+                return Results.Redirect("/Admin#coupons");
+            }).DisableAntiforgery();
+
+            app.MapPost("/Admin/DeleteCoupon", [Authorize(Roles = "Admin")] async (HttpContext http, MiotoDbContext db, [FromForm] int couponId) =>
+            {
+                var coupon = await db.DiscountCoupons.FindAsync(couponId);
+                if (coupon != null)
+                {
+                    var deletedCode = coupon.Code;
+                    db.DiscountCoupons.Remove(coupon);
+                    await db.SaveChangesAsync();
+                    SetTempMessage(http, "SuccessMessage", $"Đã xóa mã giảm giá [{deletedCode}] khỏi hệ thống.");
+                }
+                return Results.Redirect("/Admin#coupons");
             }).DisableAntiforgery();
         }
 

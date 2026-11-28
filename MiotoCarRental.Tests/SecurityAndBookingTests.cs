@@ -749,6 +749,132 @@ public sealed class SecurityAndBookingTests : IDisposable
         });
     }
 
+    [Fact]
+    public async Task VehicleSearch_FindsStudentVehicles_WithAndWithoutVietnameseAccents()
+    {
+        using var conn = new SqliteConnection("Data Source=:memory:");
+        conn.Open();
+        var options = new DbContextOptionsBuilder<MiotoDbContext>()
+            .UseSqlite(conn)
+            .Options;
+        using var testDb = new MiotoDbContext(options);
+        testDb.Database.EnsureCreated();
+        DbInitializer.Initialize(testDb);
+
+        // Gõ không dấu "hoc sinh" phải hiện đầy đủ 4 xe học sinh miễn bằng A1
+        var searchNoAccent = new VehicleSearchViewModel(testDb) { Keyword = "hoc sinh" };
+        await searchNoAccent.OnGetAsync();
+        Assert.Equal(4, searchNoAccent.TotalCount);
+        Assert.All(searchNoAccent.Results, v => Assert.False(v.RequiresLicenseA1));
+
+        // Gõ "học sinh sv" hoặc "mien bang a1" cũng trả về đầy đủ 4 xe học sinh
+        var searchAlias = new VehicleSearchViewModel(testDb) { Keyword = "học sinh sv" };
+        await searchAlias.OnGetAsync();
+        Assert.Equal(4, searchAlias.TotalCount);
+
+        // Kết hợp "vinfast hoc sinh" chỉ lấy xe học sinh của VinFast (Evo200 Lite)
+        var searchBrandStudent = new VehicleSearchViewModel(testDb) { Keyword = "vinfast hoc sinh" };
+        await searchBrandStudent.OnGetAsync();
+        Assert.Single(searchBrandStudent.Results);
+        Assert.Equal("VinFast", searchBrandStudent.Results[0].Brand);
+        Assert.False(searchBrandStudent.Results[0].RequiresLicenseA1);
+    }
+
+    [Fact]
+    public async Task Admin_DiscountCoupons_SeedValidateAndEnforceRulesCorrectly()
+    {
+        using var conn = new SqliteConnection("Data Source=:memory:");
+        conn.Open();
+        var options = new DbContextOptionsBuilder<MiotoDbContext>()
+            .UseSqlite(conn)
+            .Options;
+        using var testDb = new MiotoDbContext(options);
+        testDb.Database.EnsureCreated();
+        DbInitializer.Initialize(testDb);
+
+        // Kiểm tra 3 mã mặc định được seed vào DB cho trang Admin
+        var seededCoupons = await testDb.DiscountCoupons.ToListAsync();
+        Assert.Equal(3, seededCoupons.Count);
+        Assert.Contains(seededCoupons, c => c.Code == "ECOBIKE10");
+        Assert.Contains(seededCoupons, c => c.Code == "SINHVIEN15");
+        Assert.Contains(seededCoupons, c => c.Code == "XANH20");
+
+        // Tạo mới mã giảm giá từ Admin: giảm 25%, tối đa 50.000đ, tối thiểu 2 ngày
+        var customCoupon = new DiscountCoupon
+        {
+            Code = "TETXANH25",
+            Title = "Ưu đãi Tết Xanh",
+            DiscountPercent = 25,
+            MaxDiscountAmount = 50000m,
+            MinRentalDays = 2,
+            UsageLimit = 10,
+            ExpiryDate = DateTime.Today.AddDays(30),
+            IsActive = true
+        };
+        testDb.DiscountCoupons.Add(customCoupon);
+        await testDb.SaveChangesAsync();
+
+        // Đơn 1 ngày không đủ điều kiện tối thiểu 2 ngày
+        var tooShortDiscount = customCoupon.CalculateDiscount(150000m, 1, out var minDayErr);
+        Assert.Equal(0m, tooShortDiscount);
+        Assert.NotNull(minDayErr);
+
+        // Đơn 2 ngày tổng 300.000đ: 25% là 75.000đ nhưng bị giới hạn trần tối đa 50.000đ
+        var cappedDiscount = customCoupon.CalculateDiscount(300000m, 2, out var okErr);
+        Assert.Null(okErr);
+        Assert.Equal(50000m, cappedDiscount);
+
+        // Khi Admin tạm khóa mã -> không sử dụng được
+        customCoupon.IsActive = false;
+        var disabledDiscount = customCoupon.CalculateDiscount(300000m, 2, out var disabledErr);
+        Assert.Equal(0m, disabledDiscount);
+        Assert.NotNull(disabledErr);
+    }
+
+    [Fact]
+    public void ApiTokenService_RequiresValidBearerToken_AndRejectsTamperedOrExpiredToken()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:SecretKey"] = "UnitTest_Secret_Key_For_EcoBike_Jwt_2026!",
+                ["Jwt:Issuer"] = "EcoBikeTest",
+                ["Jwt:ExpireHours"] = "24"
+            })
+            .Build();
+
+        var tokenSvc = new ApiTokenService(config);
+        var admin = new User
+        {
+            Id = 1,
+            FullName = "Admin EcoBike",
+            Email = "admin@mioto.vn",
+            Role = UserRole.Admin
+        };
+
+        // 1. Không truyền Token -> Từ chối
+        Assert.Null(tokenSvc.ValidateToken(null, out var missingReason));
+        Assert.NotNull(missingReason);
+
+        // 2. Token hợp lệ (cả dạng raw và có tiền tố Bearer) -> Xác thực thành công đúng Role
+        var validJwt = tokenSvc.GenerateToken(admin);
+        var principal = tokenSvc.ValidateToken($"Bearer {validJwt}", out var okReason);
+        Assert.Null(okReason);
+        Assert.NotNull(principal);
+        Assert.True(principal!.IsInRole("Admin"));
+        Assert.Equal("admin@mioto.vn", principal.FindFirstValue(ClaimTypes.Email));
+
+        // 3. Token bị sửa đổi chữ ký -> Từ chối ngay lập tức
+        var tamperedJwt = validJwt[..^4] + "XXXX";
+        Assert.Null(tokenSvc.ValidateToken(tamperedJwt, out var tamperedReason));
+        Assert.NotNull(tamperedReason);
+
+        // 4. Token đã hết hạn -> Từ chối
+        var expiredJwt = tokenSvc.GenerateToken(admin, TimeSpan.FromSeconds(-10));
+        Assert.Null(tokenSvc.ValidateToken(expiredJwt, out var expiredReason));
+        Assert.NotNull(expiredReason);
+    }
+
     public void Dispose()
     {
         _db.Dispose();

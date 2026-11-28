@@ -15,6 +15,7 @@ namespace MiotoCarRental.Data
         public DbSet<CalendarBlocked> CalendarBlockeds => Set<CalendarBlocked>();
         public DbSet<Booking> Bookings => Set<Booking>();
         public DbSet<Review> Reviews => Set<Review>();
+        public DbSet<DiscountCoupon> DiscountCoupons => Set<DiscountCoupon>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -75,6 +76,13 @@ namespace MiotoCarRental.Data
                       .WithMany()
                       .HasForeignKey(r => r.ReviewerId)
                       .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // DiscountCoupon configuration
+            modelBuilder.Entity<DiscountCoupon>(entity =>
+            {
+                entity.HasKey(c => c.Id);
+                entity.HasIndex(c => c.Code).IsUnique();
             });
         }
     }

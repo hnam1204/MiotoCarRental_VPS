@@ -16,6 +16,30 @@ namespace MiotoCarRental.Data
             try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN PaymentBankCode TEXT;"); } catch { }
             try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN DepositPaidAt TEXT;"); } catch { }
 
+            // Tự động khởi tạo bảng DiscountCoupons nếu file mioto.db đã tồn tại từ phiên bản trước
+            try
+            {
+                context.Database.ExecuteSqlRaw(@"
+                    CREATE TABLE IF NOT EXISTS DiscountCoupons (
+                        Id INTEGER NOT NULL CONSTRAINT PK_DiscountCoupons PRIMARY KEY AUTOINCREMENT,
+                        Code TEXT NOT NULL,
+                        Title TEXT NOT NULL,
+                        Description TEXT NOT NULL,
+                        BadgeLabel TEXT NOT NULL DEFAULT 'ƯU ĐÃI',
+                        DiscountPercent INTEGER NOT NULL DEFAULT 10,
+                        MaxDiscountAmount TEXT NOT NULL DEFAULT '0',
+                        MinRentalDays INTEGER NOT NULL DEFAULT 1,
+                        UsageLimit INTEGER NOT NULL DEFAULT 100,
+                        UsedCount INTEGER NOT NULL DEFAULT 0,
+                        ExpiryDate TEXT NOT NULL,
+                        IsActive INTEGER NOT NULL DEFAULT 1,
+                        CreatedAt TEXT NOT NULL
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS IX_DiscountCoupons_Code ON DiscountCoupons (Code);
+                ");
+            }
+            catch { }
+
             // 1. Seed Users (Admin, Host, Renter, PendingRenter) nếu chưa có
             var admin = context.Users.FirstOrDefault(u => u.Email == "admin@mioto.vn");
             if (admin == null)
@@ -396,6 +420,126 @@ namespace MiotoCarRental.Data
                 context.Vehicles.AddRange(v_lite, v_yadea_ocean, v_pega, v_yadea_volt, v1, v3, v_selex, v2, v4, v6, v_weaver, v_theon);
                 context.SaveChanges();
             }
+            else if (!context.Vehicles.Any(v => v.Category == VehicleCategory.Economy && !v.RequiresLicenseA1 && v.Status == VehicleStatus.Active))
+            {
+                // Bổ sung tự động 4 dòng xe Học sinh / Sinh viên (Miễn bằng A1) nếu CSDL cũ chưa có
+                var fallbackHostId = host.Id > 0 ? host.Id : context.Users.Select(u => u.Id).FirstOrDefault();
+                var studentSeed = new List<Vehicle>
+                {
+                    new Vehicle
+                    {
+                        HostId = fallbackHostId,
+                        Category = VehicleCategory.Economy,
+                        Brand = "VinFast",
+                        Model = "Evo200 Lite (Học Sinh - Không Cần Bằng A1)",
+                        YearManufacture = 2024,
+                        LicensePlate = "59-E3 678.90",
+                        BatteryRangeKm = 205,
+                        MaxSpeedKmH = 49,
+                        BatteryType = "Pin LFP 3.5 kWh",
+                        RequiresLicenseA1 = false,
+                        PricePerDay = 80000,
+                        InstantBooking = true,
+                        Address = "45 Lê Văn Việt, Phường Hiệp Phú",
+                        City = "TP. Hồ Chí Minh",
+                        District = "TP. Thủ Đức",
+                        Latitude = 10.8494,
+                        Longitude = 106.7725,
+                        ThumbnailUrl = EcoBikeImageHelper.GetVehicleThumbnail("Evo200 Lite"),
+                        Description = "Dòng xe quốc dân cho học sinh, sinh viên! Giới hạn tốc độ 49 km/h nên KHÔNG CẦN BẰNG LÁI A1. Pin LFP siêu an toàn đi 205km một lần sạc, giá thuê cực rẻ.",
+                        FeaturesJson = "[\"Không cần bằng lái A1\", \"Giá rẻ học sinh\", \"Pin LFP 205km\", \"Tiết kiệm chi phí\"]",
+                        Status = VehicleStatus.Active
+                    },
+                    new Vehicle
+                    {
+                        HostId = fallbackHostId,
+                        Category = VehicleCategory.Economy,
+                        Brand = "Yadea",
+                        Model = "Ocean (Xe Điện Nhỏ Xinh Cho Nữ Sinh)",
+                        YearManufacture = 2024,
+                        LicensePlate = "59-E5 111.22",
+                        BatteryRangeKm = 110,
+                        MaxSpeedKmH = 45,
+                        BatteryType = "Ắc quy Graphene TTFAR",
+                        RequiresLicenseA1 = false,
+                        PricePerDay = 70000,
+                        InstantBooking = true,
+                        Address = "120 Nguyễn Huệ, Phường Bến Nghé",
+                        City = "TP. Hồ Chí Minh",
+                        District = "Quận 1",
+                        Latitude = 10.7744,
+                        Longitude = 106.7032,
+                        ThumbnailUrl = EcoBikeImageHelper.GetVehicleThumbnail("Ocean"),
+                        Description = "Yadea Ocean nhỏ nhắn, tôn dáng, thiết kế thanh lịch siêu dễ lái. Thích hợp cho các bạn nữ dạo phố, đi học nhẹ nhàng trong nội thành, không cần bằng lái A1.",
+                        FeaturesJson = "[\"Miễn bằng lái A1\", \"Tôn dáng nữ sinh\", \"Nhỏ gọn dễ dắt\", \"Đèn LED tròn\"]",
+                        Status = VehicleStatus.Active
+                    },
+                    new Vehicle
+                    {
+                        HostId = fallbackHostId,
+                        Category = VehicleCategory.Economy,
+                        Brand = "Pega",
+                        Model = "Aura S (Phong Cách Vespa Thanh Lịch)",
+                        YearManufacture = 2023,
+                        LicensePlate = "29-E2 333.44",
+                        BatteryRangeKm = 100,
+                        MaxSpeedKmH = 48,
+                        BatteryType = "Pin Graphene",
+                        RequiresLicenseA1 = false,
+                        PricePerDay = 75000,
+                        InstantBooking = true,
+                        Address = "88 Cầu Giấy, Phường Quan Hoa",
+                        City = "Hà Nội",
+                        District = "Cầu Giấy",
+                        Latitude = 21.0333,
+                        Longitude = 105.7958,
+                        ThumbnailUrl = EcoBikeImageHelper.GetVehicleThumbnail("Aura S"),
+                        Description = "Dáng xe tay ga Vespa sang chảnh, sàn để chân rộng rãi tha hồ để balo túi xách, đồng hồ điện tử sắc nét, học sinh cấp 3 và sinh viên đi học tự tin.",
+                        FeaturesJson = "[\"Miễn bằng lái A1\", \"Dáng Vespa sang\", \"Cốp rộng để mũ\", \"Êm ái lướt phố\"]",
+                        Status = VehicleStatus.Active
+                    },
+                    new Vehicle
+                    {
+                        HostId = fallbackHostId,
+                        Category = VehicleCategory.Economy,
+                        Brand = "Yadea",
+                        Model = "Voltguard (Xe Điện Bền Bỉ Quốc Dân)",
+                        YearManufacture = 2024,
+                        LicensePlate = "43-E2 555.66",
+                        BatteryRangeKm = 120,
+                        MaxSpeedKmH = 50,
+                        BatteryType = "Ắc quy Graphene 72V",
+                        RequiresLicenseA1 = false,
+                        PricePerDay = 85000,
+                        InstantBooking = true,
+                        Address = "15 Nguyễn Văn Linh, Phường Nam Dương",
+                        City = "Đà Nẵng",
+                        District = "Hải Châu",
+                        Latitude = 16.0612,
+                        Longitude = 108.2185,
+                        ThumbnailUrl = EcoBikeImageHelper.GetVehicleThumbnail("Voltguard"),
+                        Description = "Yadea Voltguard thiết kế góc cạnh, gầm cao, phuộc nhún êm ái, chống nước IPX7 thoải mái đi mưa ngập, phù hợp sinh viên đi làm thêm.",
+                        FeaturesJson = "[\"Miễn bằng lái A1\", \"Chống nước IPX7\", \"Khung sườn thép\", \"Tiết kiệm tối đa\"]",
+                        Status = VehicleStatus.Active
+                    }
+                };
+
+                foreach (var sv in studentSeed)
+                {
+                    var existing = context.Vehicles.FirstOrDefault(x => x.LicensePlate == sv.LicensePlate);
+                    if (existing == null)
+                    {
+                        context.Vehicles.Add(sv);
+                    }
+                    else
+                    {
+                        existing.Category = VehicleCategory.Economy;
+                        existing.RequiresLicenseA1 = false;
+                        existing.Status = VehicleStatus.Active;
+                    }
+                }
+                context.SaveChanges();
+            }
 
             // Luôn tự động làm sạch và đồng bộ hình ảnh xe máy điện chính hãng chất lượng cao (loại bỏ triệt để ảnh rác Unsplash)
             var allVehicles = context.Vehicles.Include(v => v.Images).ToList();
@@ -597,6 +741,59 @@ namespace MiotoCarRental.Data
                     );
                     context.SaveChanges();
                 }
+            }
+
+            // 5. Seed Mã giảm giá mặc định (DiscountCoupons) quản lý động tại trang Admin
+            if (!context.DiscountCoupons.Any())
+            {
+                context.DiscountCoupons.AddRange(
+                    new DiscountCoupon
+                    {
+                        Code = "ECOBIKE10",
+                        Title = "Giảm 10% đơn thuê đầu",
+                        Description = "Áp dụng mọi dòng xe máy điện trên toàn hệ thống",
+                        BadgeLabel = "ĐƠN ĐẦU",
+                        DiscountPercent = 10,
+                        MaxDiscountAmount = 100000m,
+                        MinRentalDays = 1,
+                        UsageLimit = 200,
+                        UsedCount = 12,
+                        ExpiryDate = new DateTime(2027, 12, 31),
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow.AddDays(-10)
+                    },
+                    new DiscountCoupon
+                    {
+                        Code = "SINHVIEN15",
+                        Title = "Ưu đãi Học sinh - SV",
+                        Description = "Ưu đãi 15% hỗ trợ học sinh, sinh viên di chuyển xanh",
+                        BadgeLabel = "HỌC SINH",
+                        DiscountPercent = 15,
+                        MaxDiscountAmount = 80000m,
+                        MinRentalDays = 1,
+                        UsageLimit = 300,
+                        UsedCount = 28,
+                        ExpiryDate = new DateTime(2027, 12, 31),
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow.AddDays(-7)
+                    },
+                    new DiscountCoupon
+                    {
+                        Code = "XANH20",
+                        Title = "Thuê từ 3 ngày giảm 20%",
+                        Description = "Giảm 20% tiền thuê xe cho hành trình từ 3 ngày trở lên",
+                        BadgeLabel = "TỪ 3 NGÀY",
+                        DiscountPercent = 20,
+                        MaxDiscountAmount = 200000m,
+                        MinRentalDays = 3,
+                        UsageLimit = 150,
+                        UsedCount = 9,
+                        ExpiryDate = new DateTime(2027, 12, 31),
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow.AddDays(-5)
+                    }
+                );
+                context.SaveChanges();
             }
         }
     }

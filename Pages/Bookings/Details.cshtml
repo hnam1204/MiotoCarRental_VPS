@@ -7,38 +7,30 @@
     var v = Model.Vehicle;
     ViewData["Title"] = $"Đơn đặt xe #{Model.BookingCode}";
 
-    // Xử lý thông tin mã ưu đãi (Voucher)
+    // Xử lý thông tin mã ưu đãi (Voucher) động từ cơ sở dữ liệu
+    var activeCoupons = this.Model.ActiveCoupons;
     var appliedVoucher = Request.Query["voucher"].ToString().Trim().ToUpperInvariant();
-    decimal discountPercent = 0;
     string voucherTitle = "";
-    if (appliedVoucher == "ECOBIKE10")
-    {
-        discountPercent = 0.10m;
-        voucherTitle = "Giảm 10% đơn đầu";
-    }
-    else if (appliedVoucher == "SINHVIEN15")
-    {
-        discountPercent = 0.15m;
-        voucherTitle = "Ưu đãi Học sinh - SV (Giảm 15%)";
-    }
-    else if (appliedVoucher == "XANH20")
-    {
-        discountPercent = 0.20m;
-        voucherTitle = "Thuê từ 3 ngày giảm 20%";
-    }
-
     decimal originalRentalFee = Model.Vehicle != null ? Model.Vehicle.PricePerDay * Model.TotalDays : Model.RentalFee;
     decimal effectiveRentalFee = Model.RentalFee;
-    decimal discountAmount = 0;
+    decimal discountAmount = Math.Max(0, originalRentalFee - Model.RentalFee);
 
-    if (discountPercent > 0)
+    if (!string.IsNullOrEmpty(appliedVoucher))
     {
-        discountAmount = Math.Round(originalRentalFee * discountPercent, 0);
-        effectiveRentalFee = Math.Max(0, originalRentalFee - discountAmount);
-    }
-    else if (originalRentalFee > Model.RentalFee)
-    {
-        discountAmount = originalRentalFee - Model.RentalFee;
+        var matchedCp = activeCoupons.FirstOrDefault(c => c.Code.Equals(appliedVoucher, StringComparison.OrdinalIgnoreCase));
+        if (matchedCp != null)
+        {
+            voucherTitle = $"{matchedCp.Title} (-{matchedCp.DiscountPercent}%)";
+            if (discountAmount <= 0)
+            {
+                var calcDisc = matchedCp.CalculateDiscount(originalRentalFee, Model.TotalDays, out _);
+                if (calcDisc > 0)
+                {
+                    discountAmount = calcDisc;
+                    effectiveRentalFee = Math.Max(0, originalRentalFee - discountAmount);
+                }
+            }
+        }
     }
 
     decimal effectiveTotalAmount = effectiveRentalFee + Model.InsuranceFee + Model.DeliveryFee + Model.ExtraKmFee;
@@ -873,18 +865,19 @@
                 saved = JSON.parse(localStorage.getItem('ecobike_saved_vouchers') || '[]');
             } catch (e) {}
 
-            const voucherInfo = {
-                'ECOBIKE10': { title: 'Giảm 10% đơn đầu', desc: 'Mọi dòng xe điện', rate: '10%' },
-                'SINHVIEN15': { title: 'Ưu đãi Học sinh - SV', desc: 'Xe <50km/h miễn A1', rate: '15%' },
-                'XANH20': { title: 'Thuê từ 3 ngày giảm 20%', desc: 'Miễn phí đổi pin', rate: '20%' }
-            };
-
-            const allCodes = ['ECOBIKE10', 'SINHVIEN15', 'XANH20'];
+            const dbCoupons = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                this.Model.ActiveCoupons.Select(c => new {
+                    code = c.Code.ToUpperInvariant(),
+                    title = c.Title,
+                    desc = c.Description,
+                    rate = c.DiscountPercent + "%"
+                })
+            ));
             const currentVoucher = '@appliedVoucher';
 
             listEl.innerHTML = '';
-            allCodes.forEach(code => {
-                const info = voucherInfo[code];
+            dbCoupons.forEach(info => {
+                const code = info.code;
                 const isSaved = saved.includes(code);
                 const isCurrent = currentVoucher === code;
 

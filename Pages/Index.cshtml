@@ -101,7 +101,7 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 text-xs">
                     <span class="text-slate-400 mr-1">Tìm nhanh:</span>
-                    <a href="/Vehicles?RequiresLicenseA1=false" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 font-medium transition">Miễn bằng A1</a>
+                    <a href="/Vehicles?Category=Economy" class="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 hover:bg-emerald-600 hover:text-white text-emerald-700 font-semibold transition"><i class="bi bi-mortarboard-fill mr-0.5"></i> Học sinh / SV (Miễn A1)</a>
                     <a href="/Vehicles?Brand=VinFast" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 font-medium transition">VinFast</a>
                     <a href="/Vehicles?Brand=Dat+Bike" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 font-medium transition">Dat Bike (270km)</a>
                     <a href="/Vehicles?Brand=Selex" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 font-medium transition">Selex Đổi pin</a>
@@ -114,8 +114,8 @@
                         <i class="bi bi-geo-alt text-emerald-600 mr-1"></i> Thành phố nhận xe
                     </label>
                     <select name="City" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
-                        <option value="">Tất cả thành phố</option>
-                        <option value="TP. Hồ Chí Minh" selected>TP. Hồ Chí Minh</option>
+                        <option value="" selected>Tất cả thành phố</option>
+                        <option value="TP. Hồ Chí Minh">TP. Hồ Chí Minh</option>
                         <option value="Hà Nội">Hà Nội</option>
                         <option value="Đà Nẵng">Đà Nẵng</option>
                     </select>
@@ -123,7 +123,7 @@
 
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1.5">
-                        <i class="bi bi-Grid text-emerald-600 mr-1"></i> Phân khúc xe
+                        <i class="bi bi-grid text-emerald-600 mr-1"></i> Phân khúc xe
                     </label>
                     <select name="Category" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:border-emerald-600 focus:bg-white">
                         <option value="">Tất cả dòng xe</option>
@@ -173,68 +173,29 @@
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- Promo 1 -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3 hover:border-emerald-500 hover:shadow-md transition">
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-16 h-16 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex flex-col items-center justify-center shrink-0 font-bold">
-                    <span class="text-xl font-black leading-none tracking-tight">-10%</span>
-                    <span class="text-[10px] uppercase font-bold text-emerald-600 mt-1 whitespace-nowrap">ĐƠN ĐẦU</span>
-                </div>
-                <div class="min-w-0">
-                    <div class="flex items-center gap-1.5 mb-1">
-                        <span class="inline-block text-[11px] font-bold font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">ECOBIKE10</span>
-                        <span class="text-[10px] text-slate-400">HSD: 31/12</span>
+        @foreach (var (cp, idx) in Model.ActiveCoupons.Select((c, i) => (c, i)))
+        {
+            var theme = idx % 3 == 0 ? "emerald" : (idx % 3 == 1 ? "blue" : "amber");
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3 hover:border-@(theme)-500 hover:shadow-md transition">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-16 h-16 rounded-xl bg-@(theme)-50 border border-@(theme)-200 text-@(theme)-700 flex flex-col items-center justify-center shrink-0 font-bold">
+                        <span class="text-xl font-black leading-none tracking-tight">-@(cp.DiscountPercent)%</span>
+                        <span class="text-[10px] uppercase font-bold text-@(theme)-600 mt-1 whitespace-nowrap truncate max-w-[58px]">@cp.BadgeLabel</span>
                     </div>
-                    <h3 class="text-sm font-bold text-slate-900 truncate">Giảm 10% đơn thuê đầu</h3>
-                    <p class="text-xs text-slate-500 truncate">Áp dụng mọi dòng xe điện</p>
-                </div>
-            </div>
-            <button type="button" data-voucher="ECOBIKE10" onclick="copyVoucher('ECOBIKE10', this)" class="shrink-0 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 px-3.5 py-2 rounded-xl transition shadow-xs">
-                Lưu mã
-            </button>
-        </div>
-
-        <!-- Promo 2 -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3 hover:border-blue-500 hover:shadow-md transition">
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-16 h-16 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex flex-col items-center justify-center shrink-0 font-bold">
-                    <span class="text-xl font-black leading-none tracking-tight">-15%</span>
-                    <span class="text-[10px] uppercase font-bold text-blue-600 mt-1 whitespace-nowrap">HỌC SINH</span>
-                </div>
-                <div class="min-w-0">
-                    <div class="flex items-center gap-1.5 mb-1">
-                        <span class="inline-block text-[11px] font-bold font-mono text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">SINHVIEN15</span>
-                        <span class="text-[10px] text-slate-400">HSD: 31/12</span>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 mb-1">
+                            <span class="inline-block text-[11px] font-bold font-mono text-@(theme)-700 bg-@(theme)-50 border border-@(theme)-200 px-2 py-0.5 rounded">@cp.Code</span>
+                            <span class="text-[10px] text-slate-400">HSD: @cp.ExpiryDate.ToString("dd/MM")</span>
+                        </div>
+                        <h3 class="text-sm font-bold text-slate-900 truncate">@cp.Title</h3>
+                        <p class="text-xs text-slate-500 truncate">@cp.Description</p>
                     </div>
-                    <h3 class="text-sm font-bold text-slate-900 truncate">Ưu đãi Học sinh - SV</h3>
-                    <p class="text-xs text-slate-500 truncate">Xe &lt;50km/h miễn bằng A1</p>
                 </div>
+                <button type="button" data-voucher="@cp.Code" onclick="copyVoucher('@cp.Code', this)" class="shrink-0 text-xs font-semibold text-@(theme)-700 bg-@(theme)-50 hover:bg-@(theme)-600 hover:text-white border border-@(theme)-200 px-3.5 py-2 rounded-xl transition shadow-xs">
+                    Lưu mã
+                </button>
             </div>
-            <button type="button" data-voucher="SINHVIEN15" onclick="copyVoucher('SINHVIEN15', this)" class="shrink-0 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-600 hover:text-white border border-blue-200 px-3.5 py-2 rounded-xl transition shadow-xs">
-                Lưu mã
-            </button>
-        </div>
-
-        <!-- Promo 3 -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3 hover:border-amber-500 hover:shadow-md transition">
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-16 h-16 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 flex flex-col items-center justify-center shrink-0 font-bold">
-                    <span class="text-xl font-black leading-none tracking-tight">-20%</span>
-                    <span class="text-[10px] uppercase font-bold text-amber-600 mt-1 whitespace-nowrap">TỪ 3 NGÀY</span>
-                </div>
-                <div class="min-w-0">
-                    <div class="flex items-center gap-1.5 mb-1">
-                        <span class="inline-block text-[11px] font-bold font-mono text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">XANH20</span>
-                        <span class="text-[10px] text-slate-400">HSD: 31/12</span>
-                    </div>
-                    <h3 class="text-sm font-bold text-slate-900 truncate">Thuê từ 3 ngày giảm 20%</h3>
-                    <p class="text-xs text-slate-500 truncate">Miễn phí đổi pin tại trạm</p>
-                </div>
-            </div>
-            <button type="button" data-voucher="XANH20" onclick="copyVoucher('XANH20', this)" class="shrink-0 text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-600 hover:text-white border border-amber-200 px-3.5 py-2 rounded-xl transition shadow-xs">
-                Lưu mã
-            </button>
-        </div>
+        }
     </div>
 </section>
 

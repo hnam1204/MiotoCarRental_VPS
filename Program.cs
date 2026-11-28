@@ -12,19 +12,44 @@ builder.Services.AddRazorPages();
 // Cấu hình Health Checks phục vụ kiểm tra trạng thái ứng dụng khi triển khai VPS
 builder.Services.AddHealthChecks();
 
-// Cấu hình Swagger / OpenAPI Documentation
+// Cấu hình Swagger / OpenAPI Documentation tích hợp khóa bảo mật JWT Bearer Token
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
     {
-        Title = "EcoBike Platform Web APIs",
+        Title = "EcoBike Platform Web APIs (Secured by Bearer Token)",
         Version = "v1",
-        Description = "Tài liệu API hệ thống cho thuê xe máy điện EcoBike (ASP.NET Core 9 Minimal APIs)"
+        Description = "Hệ thống API cho thuê xe máy điện EcoBike (.NET 9 Minimal APIs). BẮT BUỘC xác thực Bearer Token: Gọi POST /api/auth/token (hoặc lấy Token tại trang /Admin) rồi bấm nút 'Authorize' ở góc phải để mở khóa API."
+    });
+
+    c.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = Microsoft.OpenApi.Models.SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+        Description = "Nhập mã JWT Token của bạn vào ô bên dưới (lấy từ POST /api/auth/token). Không cần gõ chữ 'Bearer ' ở đầu."
+    });
+
+    c.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+    {
+        {
+            new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+            {
+                Reference = new Microsoft.OpenApi.Models.OpenApiReference
+                {
+                    Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            Array.Empty<string>()
+        }
     });
 });
 
-// Cấu hình Cookie Authentication & Role-Based Authorization (RBAC)
+// Cấu hình Cookie Authentication (cho Web UI) & JWT Bearer Authentication (bắt buộc cho REST API)
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -33,7 +58,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.AccessDeniedPath = "/Account/AccessDenied";
         options.ExpireTimeSpan = TimeSpan.FromDays(7);
         options.SlidingExpiration = true;
-    });
+    })
+    .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, ApiBearerAuthenticationHandler>(
+        ApiBearerDefaults.AuthenticationScheme, _ => { });
 
 builder.Services.AddAuthorization();
 
@@ -64,6 +91,7 @@ builder.Services.AddScoped<IVnPayService, VnPayService>();
 builder.Services.AddScoped<ISepayService, SepayService>();
 builder.Services.AddSingleton<PasswordService>();
 builder.Services.AddSingleton<IPasswordService, PasswordService>();
+builder.Services.AddSingleton<IApiTokenService, ApiTokenService>();
 
 var app = builder.Build();
 

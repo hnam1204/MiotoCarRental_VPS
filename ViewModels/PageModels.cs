@@ -22,6 +22,7 @@ namespace MiotoCarRental.ViewModels
         }
 
         public List<Vehicle> FeaturedCars { get; set; } = new();
+        public List<DiscountCoupon> ActiveCoupons { get; set; } = new();
 
         public async Task OnGetAsync()
         {
@@ -31,6 +32,11 @@ namespace MiotoCarRental.ViewModels
                 .Where(v => v.Status == VehicleStatus.Active)
                 .OrderByDescending(v => v.InstantBooking)
                 .Take(6)
+                .ToListAsync();
+
+            ActiveCoupons = await _context.DiscountCoupons
+                .Where(c => c.IsActive && c.ExpiryDate >= DateTime.Today && (c.UsageLimit <= 0 || c.UsedCount < c.UsageLimit))
+                .OrderBy(c => c.Id)
                 .ToListAsync();
 
             ViewData["FeaturedCars"] = FeaturedCars;
@@ -92,6 +98,7 @@ namespace MiotoCarRental.ViewModels
         }
 
         public Booking Booking { get; set; } = new();
+        public List<DiscountCoupon> ActiveCoupons { get; set; } = new();
 
         public async Task<IActionResult> OnGetAsync(int id)
         {
@@ -118,6 +125,10 @@ namespace MiotoCarRental.ViewModels
             }
 
             Booking = booking;
+            ActiveCoupons = await _context.DiscountCoupons
+                .Where(c => c.IsActive && c.ExpiryDate >= DateTime.Today && (c.UsageLimit <= 0 || c.UsedCount < c.UsageLimit))
+                .OrderBy(c => c.Id)
+                .ToListAsync();
             return Page();
         }
     }

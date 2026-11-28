@@ -34,6 +34,7 @@ namespace MiotoCarRental.ViewModels
         public List<User> AllUsers { get; set; } = new();
         public List<Vehicle> Vehicles { get; set; } = new();
         public List<Booking> Bookings { get; set; } = new();
+        public List<DiscountCoupon> Coupons { get; set; } = new();
 
         public async Task OnGetAsync()
         {
@@ -65,6 +66,9 @@ namespace MiotoCarRental.ViewModels
             AllUsers = await _context.Users
                 .OrderByDescending(u => u.Id)
                 .Take(30)
+                .ToListAsync();
+            Coupons = await _context.DiscountCoupons
+                .OrderByDescending(c => c.CreatedAt)
                 .ToListAsync();
         }
     }

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiotoCarRental.Data;
+using MiotoCarRental.Helpers;
 using MiotoCarRental.Models.Entities;
 
 namespace MiotoCarRental.ViewModels
@@ -61,25 +62,8 @@ namespace MiotoCarRental.ViewModels
                 .Where(v => v.Status == VehicleStatus.Active)
                 .AsQueryable();
 
-            if (!string.IsNullOrWhiteSpace(Keyword))
-            {
-                var kw = Keyword.Trim().ToLower();
-                query = query.Where(v => v.Brand.ToLower().Contains(kw) 
-                                      || v.Model.ToLower().Contains(kw) 
-                                      || (v.Description != null && v.Description.ToLower().Contains(kw))
-                                      || v.City.ToLower().Contains(kw)
-                                      || v.District.ToLower().Contains(kw)
-                                      || v.Address.ToLower().Contains(kw));
-            }
-
             if (Category.HasValue)
                 query = query.Where(v => v.Category == Category.Value);
-
-            if (!string.IsNullOrWhiteSpace(City))
-                query = query.Where(v => v.City.Contains(City) || v.Address.Contains(City));
-
-            if (!string.IsNullOrWhiteSpace(Brand))
-                query = query.Where(v => v.Brand.Contains(Brand));
 
             if (RequiresLicenseA1.HasValue)
                 query = query.Where(v => v.RequiresLicenseA1 == RequiresLicenseA1.Value);
@@ -107,6 +91,29 @@ namespace MiotoCarRental.ViewModels
             }
 
             var vehiclesList = await query.ToListAsync();
+
+            if (!string.IsNullOrWhiteSpace(City))
+            {
+                vehiclesList = vehiclesList
+                    .Where(v => VietnameseSearchHelper.MatchesText(v.City, City)
+                             || VietnameseSearchHelper.MatchesText(v.Address, City))
+                    .ToList();
+            }
+
+            if (!string.IsNullOrWhiteSpace(Brand))
+            {
+                vehiclesList = vehiclesList
+                    .Where(v => VietnameseSearchHelper.MatchesText(v.Brand, Brand))
+                    .ToList();
+            }
+
+            if (!string.IsNullOrWhiteSpace(Keyword))
+            {
+                vehiclesList = vehiclesList
+                    .Where(v => VietnameseSearchHelper.MatchesVehicle(v, Keyword))
+                    .ToList();
+            }
+
             Results = vehiclesList.OrderBy(v => v.PricePerDay).ToList();
             TotalCount = Results.Count;
         }
@@ -127,6 +134,7 @@ namespace MiotoCarRental.ViewModels
 
         public Vehicle Vehicle { get; set; } = null!;
         public List<Review> Reviews { get; set; } = new();
+        public List<DiscountCoupon> ActiveCoupons { get; set; } = new();
         public double AverageRating { get; set; } = 5.0;
 
         public DateTime DefaultStartDate { get; set; } = DateTime.Today.AddDays(1);
@@ -148,6 +156,11 @@ namespace MiotoCarRental.ViewModels
                 .Include(r => r.Reviewer)
                 .Where(r => r.Booking.VehicleId == id)
                 .OrderByDescending(r => r.CreatedAt)
+                .ToListAsync();
+
+            ActiveCoupons = await _context.DiscountCoupons
+                .Where(c => c.IsActive && c.ExpiryDate >= DateTime.Today && (c.UsageLimit <= 0 || c.UsedCount < c.UsageLimit))
+                .OrderBy(c => c.Id)
                 .ToListAsync();
 
             AverageRating = Reviews.Any() ? Reviews.Average(r => r.Rating) : 5.0;

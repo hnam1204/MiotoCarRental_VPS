@@ -1,8 +1,12 @@
 @page "/Admin"
 @model MiotoCarRental.ViewModels.AdminDashboardViewModel
 @using MiotoCarRental.Models.Entities
+@inject MiotoCarRental.Services.IApiTokenService ApiTokenService
 @{
     ViewData["Title"] = "Trung tâm Quản trị Hệ thống - EcoBike Admin";
+    var currentAdminUser = Model.AllUsers.FirstOrDefault(u => u.Email.Equals(User.Identity?.Name, StringComparison.OrdinalIgnoreCase) || u.Role == UserRole.Admin)
+        ?? new User { Id = 1, FullName = User.Identity?.Name ?? "Admin EcoBike", Email = "admin@mioto.vn", Role = UserRole.Admin };
+    var sampleAdminJwt = ApiTokenService.GenerateToken(currentAdminUser);
     var platformCommission = Model.TotalRevenue * 0.15m;
     var hostNetPayout = Model.TotalRevenue - platformCommission;
     var verifiedLicensesCount = Model.AllUsers.Count(u => u.DriverLicenseStatus == DriverLicenseStatus.Approved);
@@ -335,7 +339,7 @@
     <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3 sticky top-16 z-30">
         <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
             <button type="button" onclick="filterAdminSection('all', this)" class="admin-tab-btn px-3 py-2 rounded-lg bg-slate-900 text-white transition">
-                Tất cả phân khu (4)
+                Tất cả phân khu (5)
             </button>
             <button type="button" onclick="filterAdminSection('section-kyc', this)" class="admin-tab-btn px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
                 1. Duyệt GPLX A1 (@Model.PendingLicenseCount chờ)
@@ -348,6 +352,9 @@
             </button>
             <button type="button" onclick="filterAdminSection('section-users', this)" class="admin-tab-btn px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
                 4. Phân quyền User (@Model.AllUsers.Count)
+            </button>
+            <button type="button" onclick="filterAdminSection('section-coupons', this)" class="admin-tab-btn px-3 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
+                <i class="bi bi-ticket-perforated-fill mr-0.5"></i> 5. Mã giảm giá (@Model.Coupons.Count)
             </button>
         </div>
 
@@ -763,6 +770,283 @@
             </table>
         </div>
     </div>
+
+    <!-- 5. Discount Coupons Management Section -->
+    <div id="coupons" data-admin-section="section-coupons" class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden scroll-mt-28">
+        <div class="px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-amber-50/70 via-emerald-50/40 to-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 font-bold text-xs flex items-center justify-center">05</span>
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Quản lý Mã giảm giá &amp; Chương trình Khuyến mãi</h2>
+                    <p class="text-xs text-slate-500">Tạo mới, điều chỉnh mức chiết khấu, giới hạn lượt dùng và bật/tắt voucher hiển thị ngoài Trang chủ &amp; Thanh toán</p>
+                </div>
+            </div>
+            <button type="button" onclick="document.getElementById('createCouponPanel').classList.toggle('hidden')"
+                    class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-lg transition shadow-xs flex items-center gap-1.5 self-start sm:self-auto">
+                <i class="bi bi-plus-circle-fill"></i> Tạo mã giảm giá mới
+            </button>
+        </div>
+
+        <!-- Form Tạo Mã Giảm Giá Mới -->
+        <div id="createCouponPanel" class="p-6 bg-slate-50/80 border-b border-slate-200">
+            <form action="/Admin/CreateCoupon" method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
+                @Html.AntiForgeryToken()
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Mã Code (In hoa) <span class="text-rose-500">*</span></label>
+                    <input type="text" name="code" placeholder="VD: TETXANH25" required maxlength="30"
+                           class="w-full uppercase font-mono font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-emerald-600" />
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Tên chương trình <span class="text-rose-500">*</span></label>
+                    <input type="text" name="title" placeholder="VD: Ưu đãi Tết Xanh giảm 25%" required maxlength="100"
+                           class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-emerald-600" />
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Nhãn huy hiệu ngắn</label>
+                    <input type="text" name="badgeLabel" value="ƯU ĐÃI MỚI" maxlength="20"
+                           class="w-full uppercase bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-emerald-600" />
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Phần trăm giảm (%) <span class="text-rose-500">*</span></label>
+                    <input type="number" name="discountPercent" value="15" min="1" max="100" required
+                           class="w-full font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-emerald-700 focus:outline-none focus:border-emerald-600" />
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Giảm tối đa (VNĐ, 0 = Không trần)</label>
+                    <input type="number" name="maxDiscountAmount" value="100000" min="0" step="5000"
+                           class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-emerald-600" />
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Số ngày thuê tối thiểu</label>
+                    <input type="number" name="minRentalDays" value="1" min="1" max="30" required
+                           class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-emerald-600" />
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Giới hạn lượt dùng</label>
+                    <input type="number" name="usageLimit" value="100" min="1" max="100000" required
+                           class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-emerald-600" />
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Hạn sử dụng</label>
+                    <input type="date" name="expiryDate" value="@DateTime.Today.AddMonths(3).ToString("yyyy-MM-dd")" required
+                           class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-emerald-600" />
+                </div>
+                <div class="sm:col-span-2 lg:col-span-3">
+                    <label class="block font-bold text-slate-700 mb-1">Mô tả điều kiện áp dụng</label>
+                    <input type="text" name="description" placeholder="VD: Áp dụng cho tất cả dòng xe máy điện trên toàn hệ thống" required maxlength="200"
+                           class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-emerald-600" />
+                </div>
+                <div class="flex items-end">
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-lg transition shadow-xs flex items-center justify-center gap-1.5 h-[34px]">
+                        <i class="bi bi-check2-circle"></i> Lưu &amp; Phát hành mã
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Bảng Danh sách Mã Giảm Giá -->
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
+                        <th class="py-3 px-6">Mã Voucher</th>
+                        <th class="py-3 px-4">Chương trình &amp; Điều kiện</th>
+                        <th class="py-3 px-4">Mức giảm</th>
+                        <th class="py-3 px-4">Lượt dùng &amp; Hạn</th>
+                        <th class="py-3 px-4">Trạng thái</th>
+                        <th class="py-3 px-6 text-right">Thao tác quản trị</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 text-sm">
+                    @if (!Model.Coupons.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="py-8 text-center text-slate-500 text-xs">Chưa có mã giảm giá nào. Hãy tạo mã mới ở biểu mẫu bên trên.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var cp in Model.Coupons)
+                        {
+                            bool isExpired = cp.ExpiryDate.Date < DateTime.Today;
+                            bool isOut = cp.UsageLimit > 0 && cp.UsedCount >= cp.UsageLimit;
+                            <tr class="hover:bg-slate-50/80 admin-searchable-row">
+                                <td class="py-3.5 px-6">
+                                    <span class="inline-block font-mono font-black text-xs bg-emerald-50 text-emerald-800 border border-emerald-300 px-2.5 py-1 rounded-md">
+                                        @cp.Code
+                                    </span>
+                                    <div class="text-[10px] font-bold uppercase text-slate-400 mt-1">@cp.BadgeLabel</div>
+                                </td>
+                                <td class="py-3.5 px-4">
+                                    <div class="font-bold text-slate-900 text-xs sm:text-sm">@cp.Title</div>
+                                    <div class="text-xs text-slate-500">@cp.Description</div>
+                                    <div class="text-[11px] text-indigo-600 font-semibold mt-0.5">Tối thiểu: @cp.MinRentalDays ngày thuê</div>
+                                </td>
+                                <td class="py-3.5 px-4">
+                                    <span class="text-base font-extrabold text-emerald-600">-@cp.DiscountPercent%</span>
+                                    <div class="text-[11px] text-slate-500">
+                                        @(cp.MaxDiscountAmount > 0 ? $"Tối đa {cp.MaxDiscountAmount:N0}đ" : "Không giới hạn trần")
+                                    </div>
+                                </td>
+                                <td class="py-3.5 px-4 text-xs">
+                                    <div class="font-semibold text-slate-800">@cp.UsedCount / @cp.UsageLimit lượt</div>
+                                    <div class="text-[11px] @(isExpired ? "text-rose-600 font-bold" : "text-slate-500")">
+                                        HSD: @cp.ExpiryDate.ToString("dd/MM/yyyy")
+                                    </div>
+                                </td>
+                                <td class="py-3.5 px-4">
+                                    @if (!cp.IsActive)
+                                    {
+                                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-300">Tạm khóa</span>
+                                    }
+                                    else if (isExpired)
+                                    {
+                                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">Hết hạn</span>
+                                    }
+                                    else if (isOut)
+                                    {
+                                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Hết lượt</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            <i class="bi bi-check-circle-fill mr-0.5"></i> Đang chạy
+                                        </span>
+                                    }
+                                </td>
+                                <td class="py-3.5 px-6 text-right">
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <button type="button"
+                                                onclick="openEditCouponModal(@cp.Id, '@cp.Code', '@Html.Raw(cp.Title.Replace("'", "\\'"))', '@Html.Raw(cp.Description.Replace("'", "\\'"))', '@Html.Raw(cp.BadgeLabel.Replace("'", "\\'"))', @cp.DiscountPercent, @cp.MaxDiscountAmount, @cp.MinRentalDays, @cp.UsageLimit, '@cp.ExpiryDate.ToString("yyyy-MM-dd")')"
+                                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition" title="Chỉnh sửa mã">
+                                            <i class="bi bi-pencil-square"></i> Sửa
+                                        </button>
+
+                                        <form action="/Admin/ToggleCoupon" method="post" class="inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="couponId" value="@cp.Id" />
+                                            <button type="submit" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold @(cp.IsActive ? "bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200") transition">
+                                                @(cp.IsActive ? "Tạm khóa" : "Kích hoạt")
+                                            </button>
+                                        </form>
+
+                                        <form action="/Admin/DeleteCoupon" method="post" class="inline" onsubmit="return confirm('Xác nhận xóa vĩnh viễn mã giảm giá [@cp.Code]?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="couponId" value="@cp.Id" />
+                                            <button type="submit" class="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition" title="Xóa mã giảm giá">
+                                                <i class="bi bi-trash3 text-sm"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Cổng Cấp Mã API Bearer Token (Bảo mật Swagger & REST APIs) -->
+    <div class="bg-slate-900 text-white rounded-xl p-5 sm:p-6 shadow-md border border-slate-700">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-1">
+                <div class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-950/80 border border-emerald-700/60 px-2.5 py-0.5 rounded">
+                    <i class="bi bi-key-fill"></i> Bảo mật JWT Bearer Token cho REST API
+                </div>
+                <h3 class="text-base font-bold text-white">Mã API Token xác thực trên Swagger (/swagger)</h3>
+                <p class="text-xs text-slate-300 max-w-2xl">
+                    Toàn bộ các API hệ thống (<code class="text-amber-300">/api/*</code>) đều yêu cầu nhập Bearer Token hợp lệ mới được phép gọi dữ liệu. Bạn có thể tạo Token qua <code class="text-emerald-300">POST /api/auth/token</code> hoặc sao chép nhanh Token Admin bên dưới để dán vào nút <strong>Authorize</strong> trên Swagger.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <a href="/swagger" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2.5 rounded-lg transition flex items-center gap-1.5">
+                    <i class="bi bi-braces-asterisk"></i> Mở Swagger API
+                </a>
+            </div>
+        </div>
+        <div class="mt-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <input id="adminJwtTokenInput" type="text" readonly value="@sampleAdminJwt"
+                   class="flex-1 font-mono text-[11px] bg-slate-950 text-emerald-300 border border-slate-700 rounded-lg px-3 py-2 focus:outline-none" />
+            <button type="button" onclick="copyAdminApiToken()" id="copyAdminTokenBtn"
+                    class="bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold px-4 py-2 rounded-lg transition shrink-0 flex items-center justify-center gap-1.5">
+                <i class="bi bi-clipboard-check"></i> Sao chép Token
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Chỉnh Sửa Mã Giảm Giá -->
+    <div id="editCouponModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <i class="bi bi-ticket-perforated-fill text-emerald-600"></i> Cập nhật Mã giảm giá
+                </h3>
+                <button type="button" onclick="closeEditCouponModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="bi bi-x-lg text-sm"></i>
+                </button>
+            </div>
+            <form action="/Admin/UpdateCoupon" method="post" class="space-y-3 text-xs">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="couponId" id="editCouponId" />
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Mã Code</label>
+                        <input type="text" name="code" id="editCouponCode" required maxlength="30"
+                               class="w-full uppercase font-mono font-bold bg-slate-50 border border-slate-300 rounded-lg px-3 py-2" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Nhãn huy hiệu</label>
+                        <input type="text" name="badgeLabel" id="editCouponBadge" required maxlength="20"
+                               class="w-full uppercase bg-white border border-slate-300 rounded-lg px-3 py-2" />
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Tên chương trình</label>
+                    <input type="text" name="title" id="editCouponTitle" required maxlength="100"
+                           class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2" />
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Mô tả điều kiện</label>
+                    <input type="text" name="description" id="editCouponDesc" required maxlength="200"
+                           class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Phần trăm giảm (%)</label>
+                        <input type="number" name="discountPercent" id="editCouponPercent" min="1" max="100" required
+                               class="w-full font-bold text-emerald-700 bg-white border border-slate-300 rounded-lg px-3 py-2" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Giảm tối đa (VNĐ)</label>
+                        <input type="number" name="maxDiscountAmount" id="editCouponMax" min="0" step="5000" required
+                               class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2" />
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Số ngày tối thiểu</label>
+                        <input type="number" name="minRentalDays" id="editCouponMinDays" min="1" max="30" required
+                               class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Giới hạn lượt</label>
+                        <input type="number" name="usageLimit" id="editCouponLimit" min="1" required
+                               class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Hạn sử dụng</label>
+                        <input type="date" name="expiryDate" id="editCouponExpiry" required
+                               class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2" />
+                    </div>
+                </div>
+                <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                    <button type="button" onclick="closeEditCouponModal()" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Hủy</button>
+                    <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Lưu cập nhật</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 
 <script>
@@ -810,6 +1094,44 @@
         a.href = url;
         a.download = 'Bao_Cao_Doanh_Thu_EcoBike_Admin.csv';
         a.click();
+    }
+
+    function openEditCouponModal(id, code, title, desc, badge, pct, maxAmt, minDays, limit, expiry) {
+        document.getElementById('editCouponId').value = id;
+        document.getElementById('editCouponCode').value = code;
+        document.getElementById('editCouponTitle').value = title;
+        document.getElementById('editCouponDesc').value = desc;
+        document.getElementById('editCouponBadge').value = badge;
+        document.getElementById('editCouponPercent').value = pct;
+        document.getElementById('editCouponMax').value = maxAmt;
+        document.getElementById('editCouponMinDays').value = minDays;
+        document.getElementById('editCouponLimit').value = limit;
+        document.getElementById('editCouponExpiry').value = expiry;
+        const modal = document.getElementById('editCouponModal');
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+    }
+
+    function closeEditCouponModal() {
+        const modal = document.getElementById('editCouponModal');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    }
+
+    function copyAdminApiToken() {
+        const inp = document.getElementById('adminJwtTokenInput');
+        const btn = document.getElementById('copyAdminTokenBtn');
+        if (!inp) return;
+        navigator.clipboard.writeText(inp.value);
+        if (btn) {
+            const old = btn.innerHTML;
+            btn.innerHTML = '<i class="bi bi-check2-circle text-emerald-600"></i> Đã sao chép!';
+            setTimeout(() => { btn.innerHTML = old; }, 2000);
+        }
     }
 
     function editVehiclePrice(id, model, currentPrice) {

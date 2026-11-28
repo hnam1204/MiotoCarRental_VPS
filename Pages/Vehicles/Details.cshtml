@@ -529,16 +529,35 @@
             const insuranceFee = unitInsuranceFeePerDay * totalDays;
             const deliveryFee = isDelivery ? fixedDeliveryFee : 0;
 
-            // Kiểm tra mã voucher ưu đãi
+            // Kiểm tra mã voucher ưu đãi động từ cơ sở dữ liệu Admin
+            const activeCouponsMap = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                Model.ActiveCoupons.Select(c => new {
+                    code = c.Code.ToUpperInvariant(),
+                    title = c.Title,
+                    percent = c.DiscountPercent,
+                    maxDiscount = c.MaxDiscountAmount,
+                    minDays = c.MinRentalDays
+                })
+            ));
             const voucherInput = document.getElementById('bookingVoucherInput');
             const voucherCode = (voucherInput ? voucherInput.value : '').trim().toUpperCase();
-            let discountRate = 0;
+            let discountAmount = 0;
             let voucherDesc = '';
-            if (voucherCode === 'ECOBIKE10') { discountRate = 0.10; voucherDesc = 'Giảm 10%'; }
-            else if (voucherCode === 'SINHVIEN15') { discountRate = 0.15; voucherDesc = 'Giảm 15%'; }
-            else if (voucherCode === 'XANH20') { discountRate = 0.20; voucherDesc = 'Giảm 20%'; }
+            let voucherError = '';
 
-            const discountAmount = Math.round(rentalFee * discountRate);
+            const matchedCoupon = activeCouponsMap.find(c => c.code === voucherCode);
+            if (matchedCoupon) {
+                if (totalDays < matchedCoupon.minDays) {
+                    voucherError = `Cần thuê từ ${matchedCoupon.minDays} ngày`;
+                } else {
+                    discountAmount = Math.round(rentalFee * (matchedCoupon.percent / 100));
+                    if (matchedCoupon.maxDiscount > 0 && discountAmount > matchedCoupon.maxDiscount) {
+                        discountAmount = matchedCoupon.maxDiscount;
+                    }
+                    voucherDesc = `Giảm ${matchedCoupon.percent}%`;
+                }
+            }
+
             const discountRow = document.getElementById('liveDiscountRow');
             const discountBadge = document.getElementById('bookingVoucherBadge');
 
@@ -555,7 +574,7 @@
             } else {
                 if (discountRow) discountRow.classList.add('hidden');
                 if (discountBadge) {
-                    discountBadge.innerText = voucherCode ? 'Mã không hợp lệ' : 'Chưa chọn';
+                    discountBadge.innerText = voucherError ? voucherError : (voucherCode ? 'Mã không hợp lệ' : 'Chưa chọn');
                     discountBadge.className = voucherCode ? 'text-[10px] text-rose-600 font-semibold' : 'text-[10px] text-gray-500 font-medium';
                 }
             }
@@ -598,8 +617,15 @@
                     saved = JSON.parse(localStorage.getItem('ecobike_saved_vouchers') || '[]');
                 } catch (e) {}
 
-                const allCodes = saved.length > 0 ? saved : ['ECOBIKE10', 'SINHVIEN15', 'XANH20'];
-                container.classList.remove('hidden');
+                const dbCouponCodes = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ActiveCoupons.Select(c => c.Code.ToUpperInvariant())));
+                const allCodes = saved.filter(c => dbCouponCodes.includes(c)).length > 0
+                    ? saved.filter(c => dbCouponCodes.includes(c))
+                    : dbCouponCodes;
+                if (allCodes.length > 0) {
+                    container.classList.remove('hidden');
+                } else {
+                    container.classList.add('hidden');
+                }
                 listEl.innerHTML = '';
                 allCodes.forEach(code => {
                     const tag = document.createElement('button');

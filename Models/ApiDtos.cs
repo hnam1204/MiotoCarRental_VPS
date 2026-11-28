@@ -55,3 +55,7 @@ public sealed record BookingSummaryDto(
     DateTime ReturnDate,
     int TotalDays,
     string Status);
+
+public sealed record ApiTokenRequestDto(
+    string Email,
+    string Password);

@@ -14,7 +14,16 @@
         if (!string.IsNullOrWhiteSpace(Model.Keyword)) queryParams.Add($"Keyword={Uri.EscapeDataString(Model.Keyword)}");
         if (!string.IsNullOrWhiteSpace(Model.City)) queryParams.Add($"City={Uri.EscapeDataString(Model.City)}");
         if (!string.IsNullOrWhiteSpace(Model.Brand)) queryParams.Add($"Brand={Uri.EscapeDataString(Model.Brand)}");
-        if (Model.RequiresLicenseA1.HasValue) queryParams.Add($"RequiresLicenseA1={Model.RequiresLicenseA1.Value.ToString().ToLower()}");
+        // Tránh xung đột giữa phân khúc Học sinh (Economy - miễn A1) và các phân khúc cần bằng A1 khi chuyển tab
+        if (Model.RequiresLicenseA1.HasValue)
+        {
+            bool conflictWithEconomy = category == VehicleCategory.Economy && Model.RequiresLicenseA1.Value == true;
+            bool conflictWithLicensed = category.HasValue && category.Value != VehicleCategory.Economy && Model.RequiresLicenseA1.Value == false;
+            if (!conflictWithEconomy && !conflictWithLicensed)
+            {
+                queryParams.Add($"RequiresLicenseA1={Model.RequiresLicenseA1.Value.ToString().ToLower()}");
+            }
+        }
         if (Model.MinBatteryRangeKm.HasValue) queryParams.Add($"MinBatteryRangeKm={Model.MinBatteryRangeKm.Value}");
         if (Model.MaxPrice.HasValue) queryParams.Add($"MaxPrice={Model.MaxPrice.Value}");
         if (Model.InstantBookingOnly == true) queryParams.Add("InstantBookingOnly=true");
@@ -57,7 +66,7 @@
 
     <!-- Thanh tìm kiếm từ khóa đa năng (Keyword Search Bar) -->
     <div class="bg-white rounded-3xl p-3 sm:p-4 border border-gray-200 shadow-sm mb-6">
-        <form action="/Vehicles" method="get" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <form id="keywordSearchForm" action="/Vehicles" method="get" onsubmit="handleKeywordSearchSubmit(this)" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             @if (Model.Category.HasValue)
             {
                 <input type="hidden" name="Category" value="@Model.Category.Value" />
@@ -90,7 +99,7 @@
             <div class="relative flex-1">
                 <i class="bi bi-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-base"></i>
                 <input type="text" name="Keyword" id="keywordSearchInput" value="@Model.Keyword" 
-                       placeholder="Tìm theo tên xe (Evo200, Quantum, Feliz...), hãng xe hoặc địa điểm (Quận 1, Hà Nội...)" 
+                       placeholder="Tìm theo tên xe (Evo200, Quantum...), đối tượng (Học sinh, Miễn A1) hoặc địa điểm..." 
                        class="w-full bg-gray-50 border border-gray-200 rounded-2xl pl-11 pr-10 py-3 text-xs sm:text-sm font-semibold text-gray-800 focus:outline-none focus:border-emerald-600 focus:bg-white transition" />
                 @if (!string.IsNullOrWhiteSpace(Model.Keyword))
                 {
@@ -111,6 +120,9 @@
             <span class="text-[11px] font-bold text-gray-400 mr-1 flex items-center gap-1">
                 <i class="bi bi-fire text-amber-500"></i> Gợi ý tìm nhanh:
             </span>
+            <button type="button" onclick="quickSearch('Học sinh')" class="px-2.5 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 text-[11px] font-bold transition border border-emerald-200">
+                <i class="bi bi-mortarboard-fill text-[10px]"></i> Học sinh / SV (Miễn A1)
+            </button>
             <button type="button" onclick="quickSearch('VinFast')" class="px-2.5 py-1 rounded-xl bg-gray-100 hover:bg-emerald-50 hover:text-emerald-700 text-gray-600 text-[11px] font-semibold transition border border-transparent hover:border-emerald-200">
                 VinFast
             </button>
@@ -189,9 +201,9 @@
                     }
                     <div>
                         <label class="block text-xs font-semibold text-gray-600 mb-1.5">Phân khúc xe</label>
-                        <select name="Category" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800">
+                        <select name="Category" id="sidebarCategorySelect" onchange="onSidebarCategoryChange(this)" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800">
                             <option value="">Tất cả các nhóm xe</option>
-                            <option value="Economy" selected="@(Model.Category == VehicleCategory.Economy)">Phổ thông (Miễn bằng A1)</option>
+                            <option value="Economy" selected="@(Model.Category == VehicleCategory.Economy)">Phổ thông - Học sinh/SV (Miễn bằng A1)</option>
                             <option value="MidRange" selected="@(Model.Category == VehicleCategory.MidRange)">Đô thị & Đi làm</option>
                             <option value="Touring" selected="@(Model.Category == VehicleCategory.Touring)">Đường dài & Đi phượt</option>
                             <option value="SportPremium" selected="@(Model.Category == VehicleCategory.SportPremium)">Thể thao & Cao cấp</option>
@@ -224,15 +236,15 @@
                         <label class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Quy định bằng lái</label>
                         <div class="space-y-2">
                             <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-gray-700">
-                                <input type="radio" name="RequiresLicenseA1" value="" @(!Model.RequiresLicenseA1.HasValue ? "checked" : "") onchange="this.form.submit()" />
+                                <input type="radio" name="RequiresLicenseA1" value="" @(!Model.RequiresLicenseA1.HasValue ? "checked" : "") onchange="onLicenseFilterChange(this)" />
                                 Tất cả
                             </label>
                             <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-gray-700">
-                                <input type="radio" name="RequiresLicenseA1" value="false" @(Model.RequiresLicenseA1 == false ? "checked" : "") onchange="this.form.submit()" />
+                                <input type="radio" name="RequiresLicenseA1" value="false" @(Model.RequiresLicenseA1 == false ? "checked" : "") onchange="onLicenseFilterChange(this)" />
                                 <span class="text-emerald-700 font-bold"><i class="bi bi-patch-check"></i> Miễn bằng lái A1 (Học sinh/SV)</span>
                             </label>
                             <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-gray-700">
-                                <input type="radio" name="RequiresLicenseA1" value="true" @(Model.RequiresLicenseA1 == true ? "checked" : "") onchange="this.form.submit()" />
+                                <input type="radio" name="RequiresLicenseA1" value="true" @(Model.RequiresLicenseA1 == true ? "checked" : "") onchange="onLicenseFilterChange(this)" />
                                 Cần GPLX A1 hợp lệ
                             </label>
                         </div>
@@ -253,7 +265,7 @@
                         <label class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Mức giá tối đa / ngày</label>
                         <select name="MaxPrice" class="w-full bg-gray-50 border border-gray-200 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                             <option value="">Không giới hạn giá</option>
-                            <option value="80000" selected="@(Model.MaxPrice == 80000)">Dưới 80.000đ/ngày (Học sinh)</option>
+                            <option value="90000" selected="@(Model.MaxPrice == 90000 || Model.MaxPrice == 80000)">Dưới 90.000đ/ngày (Học sinh/SV)</option>
                             <option value="130000" selected="@(Model.MaxPrice == 130000)">Dưới 130.000đ/ngày (Tiết kiệm)</option>
                             <option value="180000" selected="@(Model.MaxPrice == 180000)">Dưới 180.000đ/ngày (Tầm trung)</option>
                         </select>
@@ -450,10 +462,38 @@
         }
 
         function quickSearch(keyword) {
-            const input = document.getElementById('keywordSearchInput');
-            if (input) {
-                input.value = keyword;
-                input.form.submit();
+            window.location.href = '/Vehicles?Keyword=' + encodeURIComponent(keyword);
+        }
+
+        function handleKeywordSearchSubmit(form) {
+            const kw = (document.getElementById('keywordSearchInput')?.value || '').toLowerCase();
+            if (!kw) return;
+            // Nếu tìm từ khóa học sinh/miễn bằng, tự động gỡ các bộ lọc phân khúc/cự ly cũ đang xung đột để luôn hiện xe
+            if (kw.includes('hoc sinh') || kw.includes('học sinh') || kw.includes('sinh vien') || kw.includes('sinh viên') || kw.includes('mien bang') || kw.includes('miễn bằng') || kw.includes('a1')) {
+                form.querySelectorAll('input[type="hidden"]').forEach(inp => {
+                    if (inp.name !== 'City') inp.remove();
+                });
+            }
+        }
+
+        function onLicenseFilterChange(radio) {
+            const catSelect = document.getElementById('sidebarCategorySelect');
+            if (catSelect) {
+                if (radio.value === 'false' && catSelect.value && catSelect.value !== 'Economy') {
+                    catSelect.value = '';
+                } else if (radio.value === 'true' && catSelect.value === 'Economy') {
+                    catSelect.value = '';
+                }
+            }
+            radio.form.submit();
+        }
+
+        function onSidebarCategoryChange(selectEl) {
+            const radios = selectEl.form.querySelectorAll('input[name="RequiresLicenseA1"]');
+            if (selectEl.value === 'Economy') {
+                radios.forEach(r => { if (r.value === 'true') r.checked = false; if (r.value === '') r.checked = true; });
+            } else if (selectEl.value && selectEl.value !== 'Economy') {
+                radios.forEach(r => { if (r.value === 'false') r.checked = false; if (r.value === '') r.checked = true; });
             }
         }
     </script>
