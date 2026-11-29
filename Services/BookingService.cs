@@ -202,6 +202,7 @@ namespace MiotoCarRental.Services
             booking.Status = BookingStatus.Completed;
 
             // Tính phụ phí nếu vượt quãng đường ODO cam kết
+            booking.ExtraKmFee = 0;
             if (booking.CheckinOdo.HasValue && booking.Vehicle != null)
             {
                 int distanceDriven = odo - booking.CheckinOdo.Value;
@@ -212,6 +213,11 @@ namespace MiotoCarRental.Services
                     booking.ExtraKmFee = extraKm * booking.Vehicle.OverKmFee;
                 }
             }
+
+            // Tính phụ phí hỗ trợ sạc khẩn cấp nếu trả xe kiệt pin dưới ngưỡng bảo vệ 20% LFP (5.000đ / 1% thiếu dưới 20%)
+            booking.ExtraOtherFee = batteryPercent < 20
+                ? (20 - batteryPercent) * 5000m
+                : 0m;
 
             await _context.SaveChangesAsync();
             return true;

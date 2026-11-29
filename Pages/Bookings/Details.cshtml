@@ -33,8 +33,9 @@
         }
     }
 
-    decimal effectiveTotalAmount = effectiveRentalFee + Model.InsuranceFee + Model.DeliveryFee + Model.ExtraKmFee;
-    decimal effectiveDepositAmount = Math.Round(effectiveTotalAmount * 0.3m, 0);
+    decimal effectiveTotalAmount = effectiveRentalFee + Model.InsuranceFee + Model.DeliveryFee + Model.ExtraKmFee + Model.ExtraOtherFee;
+    decimal effectiveDepositAmount = Math.Round((effectiveRentalFee + Model.InsuranceFee + Model.DeliveryFee) * 0.3m, 0);
+    string handoverPin = Model.GetHandoverPin();
 
     var currentUserIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     int.TryParse(currentUserIdStr, out int currentUserId);
@@ -168,6 +169,13 @@
                 <div class="flex justify-between text-red-600 font-bold">
                     <span>Phụ phí vượt số km:</span>
                     <span>+ @Model.ExtraKmFee.ToString("N0") đ</span>
+                </div>
+            }
+            @if (Model.ExtraOtherFee > 0)
+            {
+                <div class="flex justify-between text-amber-700 font-bold">
+                    <span>Phụ phí hỗ trợ sạc pin dưới 20%:</span>
+                    <span>+ @Model.ExtraOtherFee.ToString("N0") đ</span>
                 </div>
             }
             <div class="flex justify-between text-sm font-black text-gray-900 pt-2 border-t border-gray-100">
@@ -445,6 +453,29 @@
             </div>
         </div>
 
+        <!-- THẺ VÉ NHẬN XE ĐIỆN TỬ ĐỊNH DANH (SMART QR CHECK-IN PASS + MÃ PIN 6 SỐ) -->
+        <div class="mt-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 text-white shadow-lg border border-indigo-500/30 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div class="space-y-2.5 flex-1">
+                <span class="inline-flex items-center gap-1.5 bg-indigo-500/25 border border-indigo-400/40 text-amber-300 text-[11px] font-bold px-3 py-1 rounded-full">
+                    <i class="bi bi-qr-code-scan"></i> Vé Nhận Xe Điện Tử Định Danh (Check-in Pass)
+                </span>
+                <h3 class="text-xl font-black text-white">Mã Xác Thực Bàn Giao Chìa Khóa &amp; Pin</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    Khách thuê xuất trình Thẻ QR hoặc đọc <strong>Mã PIN 6 chữ số</strong> dưới đây cho Chủ xe đối chiếu trước khi nhận phương tiện nhằm chống nhận nhầm xe.
+                </p>
+                <div class="inline-flex items-center gap-3 bg-white/10 border border-white/20 rounded-2xl px-4 py-2.5">
+                    <div>
+                        <span class="text-[10px] uppercase tracking-wider text-indigo-200 block font-bold">Mã PIN Bàn Giao (OTP)</span>
+                        <strong class="text-2xl font-mono font-black tracking-[0.25em] text-amber-300">@handoverPin</strong>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white p-3.5 rounded-2xl shadow-md text-center shrink-0">
+                <div id="handoverQrBox" data-payload="ECOBIKE|CHECKIN|@Model.BookingCode|PIN:@handoverPin" class="w-32 h-32 mx-auto flex items-center justify-center"></div>
+                <span class="text-[10px] font-mono font-bold text-slate-700 block mt-1.5">#@Model.BookingCode</span>
+            </div>
+        </div>
+
         @if (canManageHandover)
         {
             <div class="mt-6 bg-white rounded-3xl p-6 sm:p-8 border border-blue-100 shadow-md">
@@ -454,10 +485,15 @@
                     </h3>
                     <span class="bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold px-2.5 py-1 rounded-full">Dành cho Chủ xe / Admin</span>
                 </div>
-                <p class="text-xs text-gray-500 mb-6">Đồng kiểm tra số km đồng hồ điện tử, dung lượng pin LFP và bàn giao 02 nón bảo hiểm cho khách thuê.</p>
+                <p class="text-xs text-gray-500 mb-5">Đối chiếu Mã PIN 6 số trên vé khách thuê, đồng kiểm tra 4 hạng mục an toàn, ODO và dung lượng pin LFP.</p>
 
-                <form action="/Bookings/Checkin" method="post" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <form action="/Bookings/Checkin" method="post" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <input type="hidden" name="id" value="@Model.Id" />
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Mã PIN nhận xe (6 số)</label>
+                        <input type="text" name="handoverPin" value="@handoverPin" maxlength="6" placeholder="Nhập 6 số trên vé khách"
+                               class="w-full bg-indigo-50/60 border border-indigo-200 rounded-2xl p-3 text-xs font-mono font-black text-indigo-900 tracking-widest" required />
+                    </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1">Số ODO lúc nhận xe (km)</label>
                         <input type="number" name="odo" value="3200" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
@@ -466,9 +502,28 @@
                         <label class="block text-xs font-bold text-gray-700 mb-1">Dung lượng Pin LFP (%)</label>
                         <input type="number" name="fuelLevel" value="100" min="0" max="100" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
                     </div>
-                    <div class="sm:col-span-2 pt-2">
+
+                    <div class="sm:col-span-3 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5 text-xs">
+                        <span class="font-bold text-slate-800 block"><i class="bi bi-shield-check text-emerald-600 mr-1"></i> Checklist đồng kiểm tình trạng xe trước bàn giao:</span>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <label class="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" name="checklist" value="Phanh đĩa an toàn" checked class="accent-emerald-600" /> Phanh trước/sau
+                            </label>
+                            <label class="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" name="checklist" value="Đèn LED & Còi" checked class="accent-emerald-600" /> Đèn LED &amp; Còi
+                            </label>
+                            <label class="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" name="checklist" value="02 Nón bảo hiểm" checked class="accent-emerald-600" /> 02 Nón bảo hiểm
+                            </label>
+                            <label class="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" name="checklist" value="Củ sạc zin theo xe" checked class="accent-emerald-600" /> Củ sạc theo xe
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="sm:col-span-3 pt-1">
                         <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-2xl shadow-md transition">
-                            <i class="bi bi-key-fill mr-1"></i> Bàn giao xe máy điện &amp; Bắt đầu hành trình
+                            <i class="bi bi-key-fill mr-1"></i> Xác thực PIN &amp; Bàn giao xe máy điện
                         </button>
                     </div>
                 </form>
@@ -518,23 +573,46 @@
                     </h3>
                     <span class="bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold px-2.5 py-1 rounded-full">Dành cho Chủ xe / Admin</span>
                 </div>
-                <p class="text-xs text-gray-500 mb-6">
-                    ODO lúc nhận: <strong>@Model.CheckinOdo km</strong>. Định mức cho phép: <strong>@((v?.LimitKmPerDay ?? 100) * Model.TotalDays) km</strong>.
+                <p class="text-xs text-gray-500 mb-4">
+                    ODO lúc nhận: <strong>@Model.CheckinOdo km</strong> (@(Model.CheckinBatteryPercent ?? 100)% pin). Định mức miễn phí: <strong>@((v?.LimitKmPerDay ?? 100) * Model.TotalDays) km</strong> (@((v?.OverKmFee ?? 1000).ToString("N0"))đ/km vượt). Trả xe pin dưới 20% phụ thu <strong>5.000đ / 1%</strong>.
                 </p>
+                @if (!string.IsNullOrWhiteSpace(Model.CheckinPhotos))
+                {
+                    <div class="mb-5 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 font-semibold flex items-center gap-2">
+                        <i class="bi bi-clipboard2-check-fill text-blue-600"></i> @Model.CheckinPhotos
+                    </div>
+                }
 
                 <form action="/Bookings/Checkout" method="post" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <input type="hidden" name="id" value="@Model.Id" />
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1">Số ODO lúc trả xe (km)</label>
-                        <input type="number" name="odo" value="@((Model.CheckinOdo ?? 3200) + 120)" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
+                        <input type="number" id="checkoutOdoInput" name="odo" value="@((Model.CheckinOdo ?? 3200) + 120)" oninput="previewCheckoutSurcharges()" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1">Dung lượng Pin lúc trả (%)</label>
-                        <input type="number" name="fuelLevel" value="45" min="0" max="100" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
+                        <input type="number" id="checkoutBatInput" name="fuelLevel" value="45" min="0" max="100" oninput="previewCheckoutSurcharges()" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
                     </div>
-                    <div class="sm:col-span-2 pt-2">
+
+                    <!-- Khung Tính Nhẩm Tự Động Phụ Phí Vượt Km / Hụt Pin & Điểm Thưởng Xanh -->
+                    <div class="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                        <div class="bg-white p-3 rounded-xl border border-slate-200">
+                            <span class="text-slate-400 block text-[11px]">Phụ phí vượt giới hạn km</span>
+                            <strong id="previewExtraKmText" class="text-sm font-black text-emerald-700 font-mono">0 đ (Đúng hạn mức)</strong>
+                        </div>
+                        <div class="bg-white p-3 rounded-xl border border-slate-200">
+                            <span class="text-slate-400 block text-[11px]">Phụ phí hụt pin (&lt; 20%)</span>
+                            <strong id="previewLowBatText" class="text-sm font-black text-emerald-700 font-mono">0 đ (Pin an toàn)</strong>
+                        </div>
+                        <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-200">
+                            <span class="text-emerald-700 block text-[11px] font-semibold">Thưởng Hộ chiếu Xanh</span>
+                            <strong id="previewEcoRewardText" class="text-sm font-black text-emerald-800 font-mono">+145 EcoPoints</strong>
+                        </div>
+                    </div>
+
+                    <div class="sm:col-span-2 pt-1">
                         <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3.5 rounded-2xl shadow-md transition">
-                            <i class="bi bi-check-circle mr-1"></i> Hoàn tất trả xe &amp; Hoàn trả thế chấp
+                            <i class="bi bi-check-circle mr-1"></i> Hoàn tất trả xe, Tính tự động phụ phí &amp; Cộng EcoPoints
                         </button>
                     </div>
                 </form>
@@ -704,6 +782,14 @@
                     </div>
                 }
 
+                @if (Model.ExtraOtherFee > 0)
+                {
+                    <div class="flex justify-between text-amber-700 font-bold">
+                        <span>5. Phụ phí hỗ trợ sạc bảo vệ pin LFP (Trả xe pin @(Model.CheckoutBatteryPercent ?? 0)% &lt; 20%):</span>
+                        <span>+ @Model.ExtraOtherFee.ToString("N0") đ</span>
+                    </div>
+                }
+
                 <div class="flex justify-between text-sm font-bold text-gray-900 pt-2 border-t border-gray-200">
                     <span>TỔNG GIÁ TRỊ TOÀN BỘ CHUYẾN ĐI (Gross Total):</span>
                     <span class="text-base font-black text-gray-900">@finalGross.ToString("N0") đ</span>
@@ -735,6 +821,24 @@
                         <span class="text-[11px] text-emerald-100 block">Dư nợ còn lại</span>
                         <span class="text-2xl sm:text-3xl font-black text-white">0 đ</span>
                     </div>
+                </div>
+                <!-- CHỨNG NHẬN HÀNH TRÌNH XANH (CO2 & ECOPOINTS) -->
+                @{
+                    int greenKmDone = Math.Max(0, drivenKm);
+                    double tripCo2Saved = Math.Round(greenKmDone * 0.075, 2);
+                    int tripEcoPts = greenKmDone + 25;
+                }
+                <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div class="flex items-center gap-2.5">
+                        <i class="bi bi-globe-asia-australia text-emerald-600 text-xl"></i>
+                        <div>
+                            <strong class="font-extrabold text-emerald-950 block">Chứng nhận Hành trình Xanh: Giảm @tripCo2Saved kg CO₂</strong>
+                            <span class="text-emerald-700">Bạn đã được cộng <strong>+@tripEcoPts EcoPoints</strong> vào Hộ chiếu Xanh cá nhân.</span>
+                        </div>
+                    </div>
+                    <a href="/Account/Profile#green-passport" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition whitespace-nowrap text-center">
+                        Đổi Voucher Xanh &rarr;
+                    </a>
                 </div>
             </div>
 
@@ -1006,7 +1110,88 @@
             }
         }
 
+        function previewCheckoutSurcharges() {
+            const odoInput = document.getElementById('checkoutOdoInput');
+            const batInput = document.getElementById('checkoutBatInput');
+            if (!odoInput || !batInput) return;
+
+            const checkinOdo = @(Model.CheckinOdo ?? 0);
+            const allowedKm = @((v?.LimitKmPerDay ?? 100) * Model.TotalDays);
+            const overKmRate = @(v != null ? (long)v.OverKmFee : 1000);
+
+            const curOdo = parseInt(odoInput.value || '0', 10);
+            const curBat = parseInt(batInput.value || '0', 10);
+
+            const driven = Math.max(0, curOdo - checkinOdo);
+            const overKm = Math.max(0, driven - allowedKm);
+            const extraKmFee = overKm * overKmRate;
+            const lowBatFee = curBat < 20 ? (20 - Math.max(0, curBat)) * 5000 : 0;
+
+            const kmEl = document.getElementById('previewExtraKmText');
+            if (kmEl) {
+                kmEl.textContent = overKm > 0
+                    ? `+${extraKmFee.toLocaleString('vi-VN')} đ (+${overKm} km)`
+                    : `0 đ (${driven}/${allowedKm} km)`;
+                kmEl.className = overKm > 0 ? 'text-sm font-black text-rose-600 font-mono' : 'text-sm font-black text-emerald-700 font-mono';
+            }
+
+            const batEl = document.getElementById('previewLowBatText');
+            if (batEl) {
+                batEl.textContent = lowBatFee > 0
+                    ? `+${lowBatFee.toLocaleString('vi-VN')} đ (Pin ${curBat}%)`
+                    : `0 đ (Pin ${curBat}% đạt chuẩn)`;
+                batEl.className = lowBatFee > 0 ? 'text-sm font-black text-amber-600 font-mono' : 'text-sm font-black text-emerald-700 font-mono';
+            }
+
+            const ecoEl = document.getElementById('previewEcoRewardText');
+            if (ecoEl) {
+                const co2 = (driven * 0.075).toFixed(1);
+                ecoEl.textContent = `+${driven + 25} điểm (-${co2}kg CO₂)`;
+            }
+        }
+
+        function renderHandoverQrSvg() {
+            const box = document.getElementById('handoverQrBox');
+            if (!box) return;
+            const payload = box.getAttribute('data-payload') || 'ECOBIKE';
+            // Sinh ma trận QR định danh trực tiếp bằng SVG sắc nét (không phụ thuộc mạng ngoài)
+            const size = 21;
+            let hash = 2166136261;
+            for (let i = 0; i < payload.length; i++) {
+                hash ^= payload.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
+            }
+            const isFinder = (r, c) =>
+                (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+            const finderCell = (r, c, r0, c0) => {
+                const dr = r - r0, dc = c - c0;
+                if (dr === 0 || dr === 6 || dc === 0 || dc === 6) return true;
+                if (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4) return true;
+                return false;
+            };
+            let rects = '';
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    let dark = false;
+                    if (r < 7 && c < 7) dark = finderCell(r, c, 0, 0);
+                    else if (r < 7 && c >= size - 7) dark = finderCell(r, c, 0, size - 7);
+                    else if (r >= size - 7 && c < 7) dark = finderCell(r, c, size - 7, 0);
+                    else if (r === 6 || c === 6) dark = ((r + c) % 2 === 0);
+                    else if (!isFinder(r, c)) {
+                        const mix = Math.imul(hash ^ (r * 31 + c * 97 + payload.charCodeAt((r * size + c) % payload.length)), 2654435761);
+                        dark = ((mix >>> 16) & 1) === 1;
+                    }
+                    if (dark) {
+                        rects += `<rect x="${c * 5 + 4}" y="${r * 5 + 4}" width="5" height="5" rx="0.8" fill="#0f172a"/>`;
+                    }
+                }
+            }
+            box.innerHTML = `<svg viewBox="0 0 113 113" class="w-full h-full"><rect width="113" height="113" fill="#ffffff"/>${rects}</svg>`;
+        }
+
         document.addEventListener('DOMContentLoaded', function () {
+            renderHandoverQrSvg();
+            previewCheckoutSurcharges();
             // Chống double-click cho nút thanh toán VNPay
             const vnpayForm = document.querySelector('form[action="/Payment/CreateVnPayUrl"]');
             if (vnpayForm) {

@@ -250,6 +250,18 @@ namespace MiotoCarRental.ViewModels
         public DriverLicenseStatus DriverLicenseStatus { get; set; }
         public string? RejectionReason { get; set; }
 
+        // Hộ chiếu Xanh (ESG Gamification & EcoPoints)
+        public int CompletedGreenTrips { get; set; }
+        public int TotalGreenKm { get; set; }
+        public double Co2SavedKg { get; set; }
+        public int EquivalentTrees { get; set; }
+        public decimal FuelMoneySaved { get; set; }
+        public int EarnedEcoPoints { get; set; }
+        public int RedeemedEcoPoints { get; set; }
+        public int AvailableEcoPoints { get; set; }
+        public string GreenRankTitle { get; set; } = "Mầm Xanh Đô Thị";
+        public List<DiscountCoupon> RedeemedPersonalCoupons { get; set; } = new();
+
         public async Task<IActionResult> OnGetAsync()
         {
             if (_context == null) return Redirect("/Account/Login");
@@ -270,6 +282,33 @@ namespace MiotoCarRental.ViewModels
             DriverLicenseImage = user.DriverLicenseImage;
             DriverLicenseStatus = user.DriverLicenseStatus;
             RejectionReason = user.RejectionReason;
+
+            var completedBookings = await _context.Bookings
+                .Where(b => b.RenterId == userId && b.Status == BookingStatus.Completed)
+                .ToListAsync();
+
+            CompletedGreenTrips = completedBookings.Count;
+            TotalGreenKm = completedBookings.Sum(b =>
+                (b.CheckoutOdo.HasValue && b.CheckinOdo.HasValue && b.CheckoutOdo.Value > b.CheckinOdo.Value)
+                    ? (b.CheckoutOdo.Value - b.CheckinOdo.Value)
+                    : Math.Max(40, b.TotalDays * 45));
+
+            Co2SavedKg = Math.Round(TotalGreenKm * 0.075, 2);
+            EquivalentTrees = Math.Max(0, (int)Math.Ceiling(Co2SavedKg / 5.0));
+            FuelMoneySaved = TotalGreenKm * 428m;
+            EarnedEcoPoints = 50 + TotalGreenKm + (CompletedGreenTrips * 25);
+            RedeemedEcoPoints = user.RedeemedEcoPoints;
+            AvailableEcoPoints = Math.Max(0, EarnedEcoPoints - RedeemedEcoPoints);
+
+            GreenRankTitle = TotalGreenKm >= 500
+                ? "Chiến Binh Net-Zero 🌏"
+                : (TotalGreenKm >= 150 ? "Đại Sứ Giao Thông Xanh 🌿" : "Công Dân Mầm Xanh 🌱");
+
+            var prefix = $"ECO{userId}U";
+            RedeemedPersonalCoupons = await _context.DiscountCoupons
+                .Where(c => c.Code.StartsWith(prefix) && c.IsActive && c.UsedCount < c.UsageLimit)
+                .OrderByDescending(c => c.CreatedAt)
+                .ToListAsync();
 
             return Page();
         }

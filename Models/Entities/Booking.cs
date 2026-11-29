@@ -66,5 +66,13 @@ namespace MiotoCarRental.Models.Entities
 
         // Navigation
         public ICollection<Review> Reviews { get; set; } = new List<Review>();
+
+        public string GetHandoverPin()
+        {
+            var bytes = System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes($"ECOBIKE-HANDOVER-{Id}-{BookingCode}"));
+            uint num = (BitConverter.ToUInt32(bytes, 0) % 900000u) + 100000u;
+            return num.ToString("D6");
+        }
     }
 }

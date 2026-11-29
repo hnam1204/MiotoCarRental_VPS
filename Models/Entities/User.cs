@@ -30,6 +30,7 @@ namespace MiotoCarRental.Models.Entities
         public string? DriverLicenseImage { get; set; }
         public DriverLicenseStatus DriverLicenseStatus { get; set; } = DriverLicenseStatus.Unverified;
         public string? RejectionReason { get; set; }
+        public int RedeemedEcoPoints { get; set; } = 0;
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

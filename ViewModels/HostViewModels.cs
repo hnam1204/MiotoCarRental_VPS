@@ -153,6 +153,8 @@ namespace MiotoCarRental.ViewModels
                 Address = Address.Trim(),
                 City = City.Trim(),
                 District = District.Trim(),
+                Latitude = City.Contains("Hà Nội") ? 21.0285 : (City.Contains("Đà Nẵng") ? 16.0544 : 10.7769),
+                Longitude = City.Contains("Hà Nội") ? 105.8542 : (City.Contains("Đà Nẵng") ? 108.2022 : 106.7009),
                 LimitKmPerDay = LimitKmPerDay,
                 OverKmFee = OverKmFee,
                 Description = Description,

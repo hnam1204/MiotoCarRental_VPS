@@ -13,6 +13,7 @@ namespace MiotoCarRental.Data
 
             // Kiểm tra PRAGMA table_info trước khi thêm cột mới để không phát sinh lỗi fail DbCommand trên log
             EnsureBookingColumnsExist(context);
+            EnsureUserColumnsExist(context);
 
             // Tự động khởi tạo bảng DiscountCoupons nếu file mioto.db đã tồn tại từ phiên bản trước
             try
@@ -882,6 +883,53 @@ namespace MiotoCarRental.Data
             catch
             {
                 // Bỏ qua nếu môi trường test không sử dụng kết nối SQLite chuẩn
+            }
+        }
+
+        private static void EnsureUserColumnsExist(MiotoDbContext context)
+        {
+            try
+            {
+                var conn = context.Database.GetDbConnection();
+                bool shouldClose = conn.State != ConnectionState.Open;
+                if (shouldClose)
+                {
+                    conn.Open();
+                }
+
+                try
+                {
+                    var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    using (var cmd = conn.CreateCommand())
+                    {
+                        cmd.CommandText = "PRAGMA table_info('Users');";
+                        using var reader = cmd.ExecuteReader();
+                        while (reader.Read())
+                        {
+                            if (!reader.IsDBNull(1))
+                            {
+                                existingColumns.Add(reader.GetString(1));
+                            }
+                        }
+                    }
+
+                    if (existingColumns.Count > 0 && !existingColumns.Contains("RedeemedEcoPoints"))
+                    {
+                        using var alterCmd = conn.CreateCommand();
+                        alterCmd.CommandText = "ALTER TABLE Users ADD COLUMN RedeemedEcoPoints INTEGER NOT NULL DEFAULT 0;";
+                        alterCmd.ExecuteNonQuery();
+                    }
+                }
+                finally
+                {
+                    if (shouldClose && conn.State == ConnectionState.Open)
+                    {
+                        conn.Close();
+                    }
+                }
+            }
+            catch
+            {
             }
         }
     }

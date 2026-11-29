@@ -142,6 +142,31 @@
         </div>
     </div>
 
+    <!-- Báo cáo Tác động Môi trường ESG & Net-Zero Toàn Sàn -->
+    <div class="bg-gradient-to-r from-teal-900 via-emerald-800 to-teal-900 rounded-2xl p-5 text-white shadow-sm border border-emerald-600/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold bg-emerald-500/25 border border-emerald-400/40 text-amber-200 px-2.5 py-0.5 rounded-full">
+                <i class="bi bi-tree-fill"></i> Chỉ số Giao thông Xanh ESG &amp; Net-Zero Toàn Sàn
+            </span>
+            <h3 class="text-base sm:text-lg font-extrabold text-white">Tác Động Giảm Phát Thải Khí Nhà Kính Từ Đội Xe Điện EcoBike</h3>
+            <p class="text-xs text-emerald-100">Đo lường tự động dựa trên ODO thực tế của các chuyến xe điện hoàn tất thay thế xe tay ga chạy xăng truyền thống</p>
+        </div>
+        <div class="grid grid-cols-3 gap-3 text-center shrink-0">
+            <div class="bg-white/10 border border-white/20 rounded-xl px-4 py-2.5">
+                <div class="text-lg font-black text-white font-mono">@Model.PlatformGreenKm.ToString("N0") km</div>
+                <div class="text-[11px] text-emerald-200 font-medium">Tổng Km Xanh</div>
+            </div>
+            <div class="bg-white/10 border border-white/20 rounded-xl px-4 py-2.5">
+                <div class="text-lg font-black text-amber-300 font-mono">-@Model.PlatformCo2SavedKg kg</div>
+                <div class="text-[11px] text-emerald-200 font-medium">Khí thải CO₂ cắt giảm</div>
+            </div>
+            <div class="bg-white/10 border border-white/20 rounded-xl px-4 py-2.5">
+                <div class="text-lg font-black text-cyan-200 font-mono">@Model.PlatformFuelLitersSaved L</div>
+                <div class="text-[11px] text-emerald-200 font-medium">Xăng RON 95 tiết kiệm</div>
+            </div>
+        </div>
+    </div>
+
     <!-- Biểu đồ Thống kê Doanh thu (Đường) và Phân bổ Phương tiện (Cột) -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Biểu đồ Đường: Xu hướng Doanh thu & GMV 6 tháng -->
@@ -403,10 +428,17 @@
                                 @if (!string.IsNullOrEmpty(u.DriverLicenseNo))
                                 {
                                     var gplxImgUrl = string.IsNullOrWhiteSpace(u.DriverLicenseImage) ? "/images/sample-gplx-a1.svg" : u.DriverLicenseImage;
+                                    bool isStandardPetFormat = System.Text.RegularExpressions.Regex.IsMatch(u.DriverLicenseNo, @"^(\d{12}|GPLX-A1-[A-Z0-9-]+)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <span class="font-mono text-xs font-bold bg-slate-100 text-slate-800 px-2.5 py-1 rounded border border-slate-300 whitespace-nowrap">
                                             <i class="bi bi-card-heading mr-1 text-slate-500"></i>@u.DriverLicenseNo
                                         </span>
+                                        @if (isStandardPetFormat)
+                                        {
+                                            <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-1 rounded whitespace-nowrap flex items-center gap-1" title="Đã qua kiểm tra định dạng thẻ PET 12 số hạng A1">
+                                                <i class="bi bi-robot"></i> AI sơ duyệt: Khớp chuẩn A1
+                                            </span>
+                                        }
                                         <button type="button" onclick="openKycLightbox('@gplxImgUrl', '@Html.Raw(u.FullName.Replace("'", "\\'"))', '@u.DriverLicenseNo')"
                                                 class="text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 inline-flex items-center gap-1 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200 transition whitespace-nowrap">
                                             <i class="bi bi-zoom-in"></i> Đối soát ảnh

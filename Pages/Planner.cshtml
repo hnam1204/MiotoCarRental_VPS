@@ -1,0 +1,416 @@
+@page "/Planner"
+@using Microsoft.EntityFrameworkCore
+@using MiotoCarRental.Models.Entities
+@inject MiotoCarRental.Data.MiotoDbContext PlannerDb
+@{
+    ViewData["Title"] = "Trợ lý AI Tư vấn Hành trình & Tính Pin Xe Điện";
+    var rawVehicles = PlannerDb.Vehicles
+        .Where(v => v.Status == VehicleStatus.Active)
+        .ToList()
+        .OrderByDescending(v => v.BatteryRangeKm)
+        .Select(v => new
+        {
+            id = v.Id,
+            brand = v.Brand,
+            model = v.Model,
+            category = v.Category.ToString(),
+            rangeKm = v.BatteryRangeKm,
+            maxSpeed = v.MaxSpeedKmH,
+            batteryType = v.BatteryType,
+            requiresA1 = v.RequiresLicenseA1,
+            pricePerDay = v.PricePerDay,
+            city = v.City,
+            district = v.District,
+            limitKmPerDay = v.LimitKmPerDay,
+            instant = v.InstantBooking,
+            thumbnail = v.ThumbnailUrl
+        })
+        .ToList();
+}
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
+    <!-- Hero Header -->
+    <div class="bg-gradient-to-r from-emerald-700 via-teal-600 to-cyan-700 rounded-3xl p-6 sm:p-8 text-white shadow-lg border border-emerald-500/40 relative overflow-hidden">
+        <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
+        <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div class="space-y-2.5 max-w-3xl">
+                <span class="inline-flex items-center gap-1.5 bg-white/20 border border-white/30 text-amber-200 text-xs font-bold px-3 py-1 rounded-full">
+                    <i class="bi bi-cpu-fill"></i> Smart EV Range &amp; Cost Planner
+                </span>
+                <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight">
+                    Trợ Lý Tính Toán Quãng Đường Pin &amp; Đề Xuất Xe Điện
+                </h1>
+                <p class="text-xs sm:text-sm text-emerald-50 leading-relaxed">
+                    Mô phỏng chính xác mức tiêu hao pin theo tải trọng thực tế (1–2 người, đường đèo dốc), tự động kiểm tra điều kiện bằng lái A1, tính số lần cần sạc/đổi pin và so sánh chi phí tiết kiệm so với xe xăng RON 95.
+                </p>
+            </div>
+            <div class="flex flex-wrap gap-2.5 shrink-0">
+                <a href="/Home/Stations" class="bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-1.5">
+                    <i class="bi bi-map-fill text-amber-300"></i> Bản đồ Xe &amp; Trạm sạc
+                </a>
+                <a href="/Vehicles" class="bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-black px-4 py-2.5 rounded-xl transition shadow-sm flex items-center gap-1.5">
+                    <i class="bi bi-scooter"></i> Xem toàn bộ đội xe
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Preset Scenarios Bar -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-bold text-slate-700 mr-1 flex items-center gap-1">
+                <i class="bi bi-magic text-emerald-600"></i> Chọn nhanh kịch bản thực tế:
+            </span>
+            <button type="button" onclick="applyPreset('', 25, 5, 1.0, false)" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-800 border border-emerald-200 font-semibold transition">
+                <i class="bi bi-mortarboard-fill"></i> Học sinh đi học (25km/ngày • Miễn A1)
+            </button>
+            <button type="button" onclick="applyPreset('TP. Hồ Chí Minh', 55, 3, 1.0, true)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 font-semibold transition">
+                <i class="bi bi-briefcase-fill"></i> Đi làm nội thành (55km/ngày)
+            </button>
+            <button type="button" onclick="applyPreset('TP. Hồ Chí Minh', 220, 2, 1.18, true)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 font-semibold transition">
+                <i class="bi bi-compass-fill"></i> Phượt Sài Gòn - Vũng Tàu (220km • 2 người)
+            </button>
+            <button type="button" onclick="applyPreset('Hà Nội', 150, 2, 1.30, true)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 font-semibold transition">
+                <i class="bi bi-mountains"></i> Hà Nội - Tam Đảo đèo dốc (150km)
+            </button>
+            <button type="button" onclick="applyPreset('Đà Nẵng', 70, 2, 1.18, true)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 font-semibold transition">
+                <i class="bi bi-sun-fill"></i> Đà Nẵng - Hội An khứ hồi (70km)
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Interactive Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 5 Cols: Trip Parameters -->
+        <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
+            <div class="pb-3 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+                    <i class="bi bi-sliders2-vertical text-emerald-600"></i> Thông số hành trình của bạn
+                </h2>
+                <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">Tính toán tức thì</span>
+            </div>
+
+            <!-- City -->
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">
+                    <i class="bi bi-geo-alt-fill text-emerald-600 mr-1"></i> Khu vực nhận xe
+                </label>
+                <select id="planCity" onchange="recalcPlanner()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
+                    <option value="">Tất cả thành phố (TP.HCM, Hà Nội, Đà Nẵng)</option>
+                    <option value="TP. Hồ Chí Minh">TP. Hồ Chí Minh</option>
+                    <option value="Hà Nội">Hà Nội</option>
+                    <option value="Đà Nẵng">Đà Nẵng</option>
+                </select>
+            </div>
+
+            <!-- Daily Distance Slider -->
+            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-slate-700">Quãng đường di chuyển / ngày</span>
+                    <span id="planKmLabel" class="text-base font-black text-emerald-700 font-mono">80 km/ngày</span>
+                </div>
+                <input id="planKmInput" type="range" min="15" max="280" step="5" value="80" oninput="recalcPlanner()"
+                       class="w-full accent-emerald-600 cursor-pointer" />
+                <div class="flex justify-between text-[10px] text-slate-400 font-semibold">
+                    <span>15 km (Đi gần)</span>
+                    <span>120 km (Liên quận)</span>
+                    <span>280 km (Đi phượt xa)</span>
+                </div>
+            </div>
+
+            <!-- Rental Days Slider -->
+            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-slate-700">Thời gian thuê dự kiến</span>
+                    <span id="planDaysLabel" class="text-base font-black text-blue-700 font-mono">2 ngày</span>
+                </div>
+                <input id="planDaysInput" type="range" min="1" max="14" step="1" value="2" oninput="recalcPlanner()"
+                       class="w-full accent-blue-600 cursor-pointer" />
+                <div class="flex justify-between text-[10px] text-slate-400 font-semibold">
+                    <span>1 ngày</span>
+                    <span>3 ngày (Ưu đãi -20% XANH20)</span>
+                    <span>14 ngày</span>
+                </div>
+            </div>
+
+            <!-- Load & Terrain Factor -->
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">
+                    <i class="bi bi-speedometer2 text-emerald-600 mr-1"></i> Tải trọng &amp; Điều kiện vận hành
+                </label>
+                <select id="planLoadFactor" onchange="recalcPlanner()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
+                    <option value="1.0" selected>Đi 1 người đường bằng nội thành (Tiêu hao chuẩn 100%)</option>
+                    <option value="1.18">Chở 2 người + hành lý nhẹ (Hao pin thực tế +18%)</option>
+                    <option value="1.30">Đường đèo dốc / chạy tốc độ cao liên tục (Hao pin +30%)</option>
+                </select>
+            </div>
+
+            <!-- License Status -->
+            <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                <label class="block text-xs font-bold text-emerald-950">
+                    <i class="bi bi-person-vcard-fill text-emerald-600 mr-1"></i> Điều kiện Giấy phép lái xe hiện tại
+                </label>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <label class="cursor-pointer flex items-center gap-2 bg-white p-2.5 rounded-xl border border-emerald-200 font-semibold text-slate-800">
+                        <input type="radio" name="planLicense" id="licHasA1" value="yes" checked onchange="recalcPlanner()" class="accent-emerald-600" />
+                        <span>Đã có bằng A1/A2</span>
+                    </label>
+                    <label class="cursor-pointer flex items-center gap-2 bg-white p-2.5 rounded-xl border border-emerald-200 font-semibold text-slate-800">
+                        <input type="radio" name="planLicense" id="licNoA1" value="no" onchange="recalcPlanner()" class="accent-emerald-600" />
+                        <span>Chưa có A1 (&lt;50km/h)</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right 7 Cols: Live Telemetry Analysis & Matched Fleet -->
+        <div class="lg:col-span-7 space-y-6">
+            <!-- Telemetry Summary Cards -->
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900">Phân tích kỹ thuật Pin &amp; Hiệu quả Kinh tế</h3>
+                        <p class="text-xs text-slate-500">Đã tính ngưỡng dự phòng an toàn 15% dung lượng pin LFP để bảo vệ ắc-quy</p>
+                    </div>
+                    <span id="planTotalTripBadge" class="bg-slate-900 text-amber-300 text-xs font-bold px-3 py-1 rounded-full font-mono">
+                        Tổng hành trình: 160 km
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                        <span class="text-emerald-700 font-semibold block text-[11px]">Pin chuẩn cần có</span>
+                        <strong id="reqRangeStat" class="text-lg font-black text-emerald-900 font-mono block mt-0.5">94 km/sạc</strong>
+                        <span id="loadPenaltyText" class="text-[10px] text-emerald-600">Đã cộng 15% dự phòng</span>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+                        <span class="text-amber-800 font-semibold block text-[11px]">Tiết kiệm tiền xăng</span>
+                        <strong id="fuelSavedStat" class="text-lg font-black text-amber-900 font-mono block mt-0.5">68.500đ</strong>
+                        <span class="text-[10px] text-amber-700">So với xe xăng RON 95</span>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-teal-50 border border-teal-200">
+                        <span class="text-teal-700 font-semibold block text-[11px]">Giảm phát thải CO₂</span>
+                        <strong id="co2SavedStat" class="text-lg font-black text-teal-900 font-mono block mt-0.5">12.0 kg</strong>
+                        <span class="text-[10px] text-teal-600">Chuẩn 75g CO₂ / km</span>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200">
+                        <span class="text-indigo-700 font-semibold block text-[11px]">Thưởng EcoPoints</span>
+                        <strong id="ecoPointsStat" class="text-lg font-black text-indigo-900 font-mono block mt-0.5">+180 điểm</strong>
+                        <span class="text-[10px] text-indigo-600">Đổi voucher trên Hồ sơ</span>
+                    </div>
+                </div>
+
+                <!-- Fuel vs Electric Visual Comparison Bar -->
+                <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2.5 text-xs">
+                    <div class="flex justify-between font-bold text-slate-700">
+                        <span><i class="bi bi-fuel-pump-fill text-rose-500 mr-1"></i> Chi phí nhiên liệu dự kiến toàn chuyến</span>
+                        <span id="fuelRatioLabel" class="text-emerald-700">Xe điện rẻ hơn ~90% tiền nhiên liệu</span>
+                    </div>
+                    <div class="space-y-2">
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-0.5">
+                                <span class="text-slate-600">Xe tay ga chạy xăng (2.2L/100km × 21.500đ)</span>
+                                <strong id="gasCostText" class="text-rose-600 font-mono">75.680 đ</strong>
+                            </div>
+                            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                                <div class="h-full bg-rose-500 rounded-full" style="width: 100%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-0.5">
+                                <span class="text-slate-600">Xe máy điện EcoBike (Sạc điện tiêu chuẩn)</span>
+                                <strong id="evElecCostText" class="text-emerald-700 font-mono">7.200 đ</strong>
+                            </div>
+                            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                                <div class="h-full bg-emerald-500 rounded-full" style="width: 12%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Matched Vehicles List -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
+                        <i class="bi bi-stars text-amber-500"></i> Top Xe Máy Điện Phù Hợp Nhất Cho Lộ Trình Này
+                    </h3>
+                    <span id="matchedCountLabel" class="text-xs font-bold text-slate-500"></span>
+                </div>
+                <div id="plannerResultsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const FLEET_VEHICLES = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(rawVehicles));
+
+        function applyPreset(city, kmPerDay, days, loadFactor, hasLicenseA1) {
+            document.getElementById('planCity').value = city;
+            document.getElementById('planKmInput').value = kmPerDay;
+            document.getElementById('planDaysInput').value = days;
+            document.getElementById('planLoadFactor').value = loadFactor.toString();
+            document.getElementById(hasLicenseA1 ? 'licHasA1' : 'licNoA1').checked = true;
+            recalcPlanner();
+        }
+
+        function formatVnd(n) {
+            return Math.round(n).toLocaleString('vi-VN') + ' đ';
+        }
+
+        function recalcPlanner() {
+            const city = document.getElementById('planCity').value;
+            const kmPerDay = parseInt(document.getElementById('planKmInput').value || '80', 10);
+            const days = parseInt(document.getElementById('planDaysInput').value || '2', 10);
+            const loadFactor = parseFloat(document.getElementById('planLoadFactor').value || '1.0');
+            const hasA1 = document.getElementById('licHasA1').checked;
+
+            document.getElementById('planKmLabel').textContent = `${kmPerDay} km/ngày`;
+            document.getElementById('planDaysLabel').textContent = `${days} ngày`;
+
+            const totalKm = kmPerDay * days;
+            document.getElementById('planTotalTripBadge').textContent = `Tổng hành trình: ${totalKm} km`;
+
+            // Quãng đường pin danh định cần có để đi trọn ngày và vẫn còn dư 15% pin an toàn
+            const requiredNominalRange = Math.ceil((kmPerDay * loadFactor) / 0.85);
+            document.getElementById('reqRangeStat').textContent = `${requiredNominalRange} km/sạc`;
+            document.getElementById('loadPenaltyText').textContent = loadFactor > 1.0
+                ? `Hệ số tải ${Math.round((loadFactor - 1) * 100)}% + 15% pin dự phòng`
+                : `Đã giữ lại 15% pin an toàn`;
+
+            // Chi phí nhiên liệu: Xe xăng 2.2L/100km * 21.500đ = 473đ/km vs Điện ~45đ/km
+            const gasCost = totalKm * 473;
+            const elecCost = totalKm * 45;
+            const savedCost = Math.max(0, gasCost - elecCost);
+            const co2Kg = (totalKm * 0.075).toFixed(1);
+            const estEcoPoints = totalKm + 20;
+
+            document.getElementById('gasCostText').textContent = formatVnd(gasCost);
+            document.getElementById('evElecCostText').textContent = formatVnd(elecCost);
+            document.getElementById('fuelSavedStat').textContent = formatVnd(savedCost);
+            document.getElementById('co2SavedStat').textContent = `${co2Kg} kg`;
+            document.getElementById('ecoPointsStat').textContent = `+${estEcoPoints} điểm`;
+
+            // Lọc & chấm điểm độ phù hợp của từng xe trong CSDL
+            let candidates = FLEET_VEHICLES.filter(v => {
+                if (city && v.city !== city) return false;
+                if (!hasA1 && v.requiresA1) return false;
+                return true;
+            });
+
+            const scored = candidates.map(v => {
+                const realUsableRange = Math.floor((v.rangeKm / loadFactor) * 0.85);
+                const isBatterySwap = (v.batteryType || '').toLowerCase().includes('đổi') || (v.brand || '').toLowerCase().includes('selex');
+                const chargesPerDay = realUsableRange >= kmPerDay ? 0 : Math.ceil(kmPerDay / Math.max(25, realUsableRange)) - 1;
+
+                let score = 100;
+                if (realUsableRange >= kmPerDay) {
+                    // Ưu tiên xe đủ pin đi trọn ngày nhưng giá hợp lý nhất
+                    const surplusRatio = (realUsableRange - kmPerDay) / Math.max(1, kmPerDay);
+                    score += Math.min(25, Math.round(surplusRatio * 20));
+                } else if (isBatterySwap) {
+                    score -= 8;
+                } else {
+                    score -= chargesPerDay * 25;
+                }
+                if (kmPerDay > v.limitKmPerDay) {
+                    score -= 10;
+                }
+
+                return { ...v, realUsableRange, isBatterySwap, chargesPerDay, matchScore: Math.max(45, Math.min(99, score)) };
+            }).sort((a, b) => b.matchScore - a.matchScore || a.pricePerDay - b.pricePerDay);
+
+            document.getElementById('matchedCountLabel').textContent = `Tìm thấy ${scored.length} phương tiện khả dụng`;
+
+            const startObj = new Date();
+            startObj.setDate(startObj.getDate() + 1);
+            const endObj = new Date(startObj);
+            endObj.setDate(endObj.getDate() + days);
+            const sStr = startObj.toISOString().split('T')[0];
+            const eStr = endObj.toISOString().split('T')[0];
+
+            const grid = document.getElementById('plannerResultsGrid');
+            if (scored.length === 0) {
+                grid.innerHTML = `
+                    <div class="sm:col-span-2 bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center text-xs text-amber-900">
+                        <i class="bi bi-exclamation-circle-fill text-amber-600 text-2xl block mb-2"></i>
+                        <strong>Chưa có xe miễn bằng lái A1 tại khu vực bạn chọn.</strong>
+                        <p class="mt-1 text-amber-700">Hãy chọn "Tất cả thành phố" hoặc bật chế độ Đã có bằng lái A1 để xem thêm phương tiện.</p>
+                    </div>`;
+                return;
+            }
+
+            grid.innerHTML = scored.slice(0, 6).map((v, idx) => {
+                let statusBadge = '';
+                if (v.realUsableRange >= kmPerDay) {
+                    const leftKm = v.realUsableRange - kmPerDay;
+                    statusBadge = `<span class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold px-2.5 py-1 rounded-lg inline-flex items-center gap-1">
+                        <i class="bi bi-battery-full text-emerald-600"></i> Đủ đi trọn ngày 1 lần sạc (Dư ~${leftKm}km)
+                    </span>`;
+                } else if (v.isBatterySwap) {
+                    statusBadge = `<span class="bg-blue-100 text-blue-800 border border-blue-300 text-[10px] font-bold px-2.5 py-1 rounded-lg inline-flex items-center gap-1">
+                        <i class="bi bi-arrow-repeat text-blue-600"></i> Đổi pin đầy 100% trong 2 phút tại trạm Selex
+                    </span>`;
+                } else {
+                    statusBadge = `<span class="bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold px-2.5 py-1 rounded-lg inline-flex items-center gap-1">
+                        <i class="bi bi-ev-station-fill text-amber-600"></i> Cần sạc bù ${v.chargesPerDay} lần/ngày tại trạm sạc nhanh
+                    </span>`;
+                }
+
+                const estTotalRent = v.pricePerDay * days;
+                const a1Tag = v.requiresA1
+                    ? `<span class="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-semibold">Yêu cầu A1</span>`
+                    : `<span class="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded font-bold">Miễn bằng A1</span>`;
+
+                return `
+                    <div class="bg-white rounded-2xl border ${idx === 0 ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-slate-200'} p-4 shadow-xs flex flex-col justify-between gap-3 hover:shadow-md transition">
+                        <div class="space-y-2.5">
+                            <div class="relative">
+                                <img src="${v.thumbnail}" alt="${v.model}" class="w-full h-36 object-cover rounded-xl bg-slate-100" />
+                                <span class="absolute top-2 left-2 bg-slate-900/85 text-amber-300 text-[10px] font-black px-2.5 py-1 rounded-lg backdrop-blur-xs">
+                                    ${idx === 0 ? '⭐ Đề xuất #1 • ' : ''}Độ khớp ${v.matchScore}%
+                                </span>
+                                <span class="absolute bottom-2 right-2 bg-white/95 text-slate-800 text-[10px] font-bold px-2 py-0.5 rounded-md shadow-xs">
+                                    <i class="bi bi-geo-alt-fill text-emerald-600"></i> ${v.city}
+                                </span>
+                            </div>
+
+                            <div class="flex items-start justify-between gap-2">
+                                <h4 class="font-extrabold text-sm text-slate-900 leading-snug">${v.brand} ${v.model}</h4>
+                                ${a1Tag}
+                            </div>
+
+                            <div>${statusBadge}</div>
+
+                            <div class="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                                <div>
+                                    <span class="text-slate-400 block text-[10px]">Pin công bố / Thực tế</span>
+                                    <strong class="text-slate-800">${v.rangeKm}km / ~${v.realUsableRange}km</strong>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[10px]">Tạm tính ${days} ngày</span>
+                                    <strong class="text-emerald-700">${formatVnd(estTotalRent)}</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                            <div>
+                                <span class="text-sm font-black text-emerald-700">${v.pricePerDay.toLocaleString('vi-VN')}đ</span>
+                                <small class="text-[10px] text-slate-400">/ngày</small>
+                            </div>
+                            <a href="/Vehicles/Details/${v.id}?startDate=${sStr}&endDate=${eStr}"
+                               class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1 shadow-2xs">
+                                Đặt xe ngay <i class="bi bi-arrow-right"></i>
+                            </a>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.addEventListener('DOMContentLoaded', recalcPlanner);
+    </script>
+}

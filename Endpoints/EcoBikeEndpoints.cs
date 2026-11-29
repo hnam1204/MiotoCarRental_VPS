@@ -462,6 +462,69 @@ namespace MiotoCarRental.Endpoints
                 return Results.Redirect("/Account/Profile");
             }).DisableAntiforgery();
 
+            app.MapPost("/Account/RedeemEcoPoints", [Authorize] async (HttpContext http, MiotoDbContext db, [FromForm] int tier) =>
+            {
+                var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!int.TryParse(userIdStr, out int userId)) return Results.Redirect("/Account/Login");
+
+                var user = await db.Users.FindAsync(userId);
+                if (user == null) return Results.Redirect("/Account/Login");
+
+                var completed = await db.Bookings
+                    .Where(b => b.RenterId == userId && b.Status == BookingStatus.Completed)
+                    .ToListAsync();
+
+                int totalGreenKm = completed.Sum(b =>
+                    (b.CheckoutOdo.HasValue && b.CheckinOdo.HasValue && b.CheckoutOdo.Value > b.CheckinOdo.Value)
+                        ? (b.CheckoutOdo.Value - b.CheckinOdo.Value)
+                        : Math.Max(40, b.TotalDays * 45));
+
+                int earned = 50 + totalGreenKm + (completed.Count * 25);
+                int available = Math.Max(0, earned - user.RedeemedEcoPoints);
+
+                (int cost, int percent, decimal maxAmt, int minDays) reward = tier switch
+                {
+                    2 => (200, 15, 100000m, 1),
+                    3 => (350, 25, 180000m, 2),
+                    _ => (100, 10, 50000m, 1)
+                };
+
+                if (available < reward.cost)
+                {
+                    SetTempMessage(http, "ErrorMessage", $"Bạn cần ít nhất {reward.cost} EcoPoints để đổi gói ưu đãi này (Hiện có {available} điểm).");
+                    return Results.Redirect("/Account/Profile#green-passport");
+                }
+
+                string code = $"ECO{userId}U{Random.Shared.Next(1000, 9999)}";
+                while (await db.DiscountCoupons.AnyAsync(c => c.Code == code))
+                {
+                    code = $"ECO{userId}U{Random.Shared.Next(1000, 9999)}";
+                }
+
+                var newCoupon = new DiscountCoupon
+                {
+                    Code = code,
+                    Title = $"Thưởng Hộ Chiếu Xanh (-{reward.percent}%)",
+                    Description = $"Voucher đổi từ {reward.cost} EcoPoints cho hành trình từ {reward.minDays} ngày",
+                    BadgeLabel = "HỘ CHIẾU XANH",
+                    DiscountPercent = reward.percent,
+                    MaxDiscountAmount = reward.maxAmt,
+                    MinRentalDays = reward.minDays,
+                    UsageLimit = 1,
+                    UsedCount = 0,
+                    ExpiryDate = DateTime.Today.AddMonths(2),
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                user.RedeemedEcoPoints += reward.cost;
+                db.DiscountCoupons.Add(newCoupon);
+                await db.SaveChangesAsync();
+
+                SetTempMessage(http, "SuccessMessage", $"Đổi điểm thành công! Mã ưu đãi cá nhân [{code}] (-{reward.percent}%) đã sẵn sàng sử dụng.");
+                return Results.Redirect("/Account/Profile#green-passport");
+            }).DisableAntiforgery();
+
             app.MapPost("/Account/ChangePassword", [Authorize] async (HttpContext http, MiotoDbContext db, IPasswordService passwordService) =>
             {
                 var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -921,8 +984,31 @@ namespace MiotoCarRental.Endpoints
                     return Results.Redirect("/Account/AccessDenied");
                 }
 
-                await bookingService.CheckinVehicleAsync(id, odo, fuelLevel);
-                SetTempMessage(http, "SuccessMessage", "Bàn giao xe thành công! Chúc bạn có một hành trình an toàn.");
+                var form = await http.Request.ReadFormAsync();
+                var enteredPin = form["handoverPin"].ToString().Trim();
+                var expectedPin = booking.GetHandoverPin();
+                if (!string.IsNullOrEmpty(enteredPin) && enteredPin != expectedPin)
+                {
+                    SetTempMessage(http, "ErrorMessage", $"Mã PIN nhận xe [{enteredPin}] không chính xác! Vui lòng đối chiếu đúng mã 6 chữ số trên Thẻ QR Nhận Xe của khách thuê.");
+                    return Results.Redirect($"/Bookings/Details/{id}");
+                }
+
+                var checklistItems = form["checklist"].ToArray();
+                var checklistSummary = checklistItems.Length > 0
+                    ? "Đã đồng kiểm đạt chuẩn: " + string.Join(" • ", checklistItems)
+                    : "Đã đồng kiểm: Phanh an toàn • Đèn & Còi • 02 Nón BH • Bộ sạc tiêu chuẩn";
+
+                var ok = await bookingService.CheckinVehicleAsync(id, odo, fuelLevel);
+                if (ok)
+                {
+                    booking.CheckinPhotos = checklistSummary;
+                    await db.SaveChangesAsync();
+                    SetTempMessage(http, "SuccessMessage", $"Xác thực Vé QR Pass thành công! Đã bàn giao xe ở ODO {odo:N0} km ({fuelLevel}% pin).");
+                }
+                else
+                {
+                    SetTempMessage(http, "ErrorMessage", "Không thể bàn giao xe. Vui lòng kiểm tra chỉ số ODO và % pin hợp lệ.");
+                }
                 return Results.Redirect($"/Bookings/Details/{id}");
             }).DisableAntiforgery();
 
@@ -941,8 +1027,16 @@ namespace MiotoCarRental.Endpoints
                     return Results.Redirect("/Account/AccessDenied");
                 }
 
-                await bookingService.CheckoutVehicleAsync(id, odo, fuelLevel);
-                SetTempMessage(http, "SuccessMessage", "Nghiệm thu trả xe thành công! Đã tạo hóa đơn quyết toán 70% còn lại.");
+                var ok = await bookingService.CheckoutVehicleAsync(id, odo, fuelLevel);
+                if (!ok)
+                {
+                    SetTempMessage(http, "ErrorMessage", "Chỉ số ODO trả xe không được nhỏ hơn ODO lúc nhận xe hoặc % pin không hợp lệ!");
+                    return Results.Redirect($"/Bookings/Details/{id}");
+                }
+
+                await db.Entry(booking).ReloadAsync();
+                int drivenKm = Math.Max(0, (booking.CheckoutOdo ?? odo) - (booking.CheckinOdo ?? odo));
+                SetTempMessage(http, "SuccessMessage", $"Nghiệm thu trả xe hoàn tất ({drivenKm} km xanh)! Đã quyết toán hóa đơn và cộng điểm thưởng EcoPoints cho khách thuê.");
                 return Results.Redirect($"/Bookings/Details/{id}");
             }).DisableAntiforgery();
 

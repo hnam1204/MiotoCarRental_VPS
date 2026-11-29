@@ -1193,6 +1193,104 @@ public sealed class SecurityAndBookingTests : IDisposable
         Assert.Empty(errorLogs);
     }
 
+    [Fact]
+    public async Task CheckoutVehicle_CalculatesOverKmAndLowBatterySurcharges_AndDeterministicPin()
+    {
+        var host = new User { FullName = "Host Pin", Email = "hostpin@test.vn", Phone = "0911222333", Role = UserRole.Host };
+        var renter = new User { FullName = "Renter Pin", Email = "renterpin@test.vn", Phone = "0911444555", Role = UserRole.Renter };
+        _db.Users.AddRange(host, renter);
+        await _db.SaveChangesAsync();
+
+        var vehicle = new Vehicle
+        {
+            HostId = host.Id,
+            Brand = "VinFast",
+            Model = "Evo200",
+            LicensePlate = "59-E9 123.45",
+            PricePerDay = 120000,
+            LimitKmPerDay = 100,
+            OverKmFee = 2000,
+            Address = "123 Le Loi",
+            City = "TP. Hồ Chí Minh",
+            District = "Quận 1"
+        };
+        _db.Vehicles.Add(vehicle);
+        await _db.SaveChangesAsync();
+
+        var booking = new Booking
+        {
+            BookingCode = "EB-CREATIVE-01",
+            RenterId = renter.Id,
+            VehicleId = vehicle.Id,
+            StartTime = DateTime.UtcNow.AddDays(-2),
+            EndTime = DateTime.UtcNow,
+            TotalDays = 2,
+            RentalFee = 240000,
+            TotalAmount = 270000,
+            DepositAmount = 81000,
+            Status = BookingStatus.Confirmed
+        };
+        _db.Bookings.Add(booking);
+        await _db.SaveChangesAsync();
+
+        var pin1 = booking.GetHandoverPin();
+        var pin2 = booking.GetHandoverPin();
+        Assert.Equal(6, pin1.Length);
+        Assert.Equal(pin1, pin2);
+
+        var service = new BookingService(_db);
+        Assert.True(await service.CheckinVehicleAsync(booking.Id, 1000, 100));
+
+        // Đi 250km (vượt 50km so với hạn mức 200km -> 50 * 2000 = 100.000đ) và trả xe pin 12% (< 20% -> 8 * 5000 = 40.000đ)
+        Assert.True(await service.CheckoutVehicleAsync(booking.Id, 1250, 12));
+
+        var updated = await _db.Bookings.FindAsync(booking.Id);
+        Assert.NotNull(updated);
+        Assert.Equal(100000m, updated.ExtraKmFee);
+        Assert.Equal(40000m, updated.ExtraOtherFee);
+    }
+
+    [Fact]
+    public async Task GreenPassport_ComputesGreenKmCo2AndEcoPointsAccurately()
+    {
+        var host = new User { FullName = "Host Eco", Email = "hosteco@test.vn", Phone = "0922111222", Role = UserRole.Host };
+        var renter = new User { FullName = "Renter Eco", Email = "rentereco@test.vn", Phone = "0922333444", Role = UserRole.Renter, RedeemedEcoPoints = 100 };
+        _db.Users.AddRange(host, renter);
+        await _db.SaveChangesAsync();
+
+        var vehicle = new Vehicle { HostId = host.Id, Brand = "Dat Bike", Model = "Quantum", LicensePlate = "59-Q1 777.77", PricePerDay = 180000, Address = "Q1", City = "TP. Hồ Chí Minh" };
+        _db.Vehicles.Add(vehicle);
+        await _db.SaveChangesAsync();
+
+        _db.Bookings.Add(new Booking
+        {
+            BookingCode = "EB-GREEN-01",
+            RenterId = renter.Id,
+            VehicleId = vehicle.Id,
+            StartTime = DateTime.UtcNow.AddDays(-3),
+            EndTime = DateTime.UtcNow.AddDays(-1),
+            TotalDays = 2,
+            Status = BookingStatus.Completed,
+            CheckinOdo = 500,
+            CheckoutOdo = 700
+        });
+        await _db.SaveChangesAsync();
+
+        var httpCtx = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, renter.Id.ToString()) }, "Test"))
+        };
+        var vm = new ProfileViewModel(_db)
+        {
+            PageContext = new PageContext { HttpContext = httpCtx }
+        };
+        await vm.OnGetAsync();
+
+        Assert.Equal(200, vm.TotalGreenKm);
+        Assert.Equal(15.0, vm.Co2SavedKg);
+        Assert.Equal(175, vm.AvailableEcoPoints); // 50 welcome + 200 km + 25 trip bonus - 100 redeemed = 175
+    }
+
     public void Dispose()
     {
         _db.Dispose();

@@ -1,6 +1,33 @@
 @page "/Home/Stations"
+@using MiotoCarRental.Models.Entities
+@inject MiotoCarRental.Data.MiotoDbContext StationDb
 @{
-    ViewData["Title"] = "Bản đồ Trạm sạc & Tủ đổi pin";
+    ViewData["Title"] = "Bản đồ Số Xe Điện & Trạm Sạc / Đổi Pin";
+    var mapVehicles = StationDb.Vehicles
+        .Where(v => v.Status == VehicleStatus.Active)
+        .ToList()
+        .Select((v, idx) =>
+        {
+            double baseLat = (v.Latitude.HasValue && v.Latitude.Value != 0) ? v.Latitude.Value : (v.City.Contains("Hà Nội") ? 21.0285 : (v.City.Contains("Đà Nẵng") ? 16.0544 : 10.7769));
+            double baseLng = (v.Longitude.HasValue && v.Longitude.Value != 0) ? v.Longitude.Value : (v.City.Contains("Hà Nội") ? 105.8542 : (v.City.Contains("Đà Nẵng") ? 108.2022 : 106.7009));
+            // Tách nhẹ tọa độ các xe trùng địa chỉ để ghim không đè lên nhau trên bản đồ
+            double offsetLat = ((idx % 5) - 2) * 0.0022;
+            double offsetLng = (((idx / 2) % 5) - 2) * 0.0022;
+            return new
+            {
+                id = v.Id,
+                name = $"{v.Brand} {v.Model}",
+                lat = Math.Round(baseLat + offsetLat, 6),
+                lng = Math.Round(baseLng + offsetLng, 6),
+                city = v.City.Contains("Hồ Chí Minh") ? "TP.HCM" : v.City,
+                rangeKm = v.BatteryRangeKm,
+                price = v.PricePerDay,
+                requiresA1 = v.RequiresLicenseA1,
+                address = $"{v.Address}, {v.District}",
+                thumb = v.ThumbnailUrl
+            };
+        })
+        .ToList();
 }
 
 <!-- Leaflet CSS for High-Performance Interactive Map -->
@@ -516,17 +543,31 @@
         <!-- Right 5 Cols: Interactive Leaflet Map & Charging Guide -->
         <div class="lg:col-span-5 space-y-4">
             <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm sticky top-20">
-                <div class="p-4 border-b border-slate-100 flex items-center justify-between">
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h3 class="text-sm font-bold text-slate-900">Bản đồ Leaflet trực quan</h3>
-                            <span class="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-md">Thời gian thực</span>
+                <div class="p-4 border-b border-slate-100 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="text-sm font-bold text-slate-900">Bản đồ Số Xe &amp; Trạm Sạc</h3>
+                                <span class="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-md">Live GIS</span>
+                            </div>
+                            <p id="selectedStationLabel" class="text-xs text-emerald-700 font-medium mt-0.5">Hiển thị @mapVehicles.Count xe điện &amp; 11 trạm năng lượng</p>
                         </div>
-                        <p id="selectedStationLabel" class="text-xs text-emerald-700 font-medium mt-0.5">VinFast Landmark 81 Central Park</p>
+                        <button type="button" onclick="resetMapView()" title="Xem toàn cảnh bản đồ" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
+                            <i class="bi bi-arrows-fullscreen"></i> Toàn cảnh
+                        </button>
                     </div>
-                    <button type="button" onclick="resetMapView()" title="Xem toàn cảnh bản đồ" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
-                        <i class="bi bi-arrows-fullscreen"></i> Toàn cảnh
-                    </button>
+                    <!-- Bộ chuyển đổi Lớp bản đồ: Cả Xe & Trạm / Chỉ Xe / Chỉ Trạm -->
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                        <button type="button" onclick="setMapLayerMode('both', this)" class="map-layer-btn px-2.5 py-1 rounded-lg bg-slate-900 text-white transition">
+                            <i class="bi bi-layers-fill text-amber-300"></i> Xe &amp; Trạm
+                        </button>
+                        <button type="button" onclick="setMapLayerMode('vehicles', this)" class="map-layer-btn px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition">
+                            <i class="bi bi-scooter"></i> Xe rảnh (@mapVehicles.Count)
+                        </button>
+                        <button type="button" onclick="setMapLayerMode('stations', this)" class="map-layer-btn px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+                            <i class="bi bi-lightning-charge-fill"></i> Trạm sạc (11)
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Leaflet Interactive Container -->
@@ -553,7 +594,12 @@
 <script>
     let stationMap = null;
     let markers = {};
+    let vehicleMarkers = [];
+    let currentLayerMode = 'both';
     let userMarker = null;
+
+    // Danh sách phương tiện thực tế đang mở cho thuê từ CSDL SQLite
+    const VEHICLES_MAP_DATA = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(mapVehicles));
 
     // Danh sách tọa độ và thông số 11 trạm sạc & đổi pin chuẩn
     const STATIONS_DATA = [
@@ -620,6 +666,69 @@
             `;
             marker.bindPopup(popupContent);
             markers[st.id] = marker;
+        });
+
+        // Ghim trực tiếp toàn bộ xe máy điện đang sẵn sàng cho thuê lên bản đồ Leaflet
+        VEHICLES_MAP_DATA.forEach(veh => {
+            const vehIcon = L.divIcon({
+                className: 'custom-vehicle-pin',
+                html: `<div class="bg-indigo-600 text-white w-8 h-8 rounded-full flex items-center justify-center shadow-lg border-2 border-amber-300 transform hover:scale-110 transition cursor-pointer text-sm" title="${veh.name}">
+                           <i class="bi bi-scooter"></i>
+                       </div>`,
+                iconSize: [32, 32],
+                iconAnchor: [16, 32],
+                popupAnchor: [0, -32]
+            });
+
+            const vMarker = L.marker([veh.lat, veh.lng], { icon: vehIcon }).addTo(stationMap);
+            const a1Badge = veh.requiresA1
+                ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">Bằng A1</span>'
+                : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Miễn bằng A1</span>';
+
+            vMarker.bindPopup(`
+                <div class="p-1 space-y-2 text-xs text-slate-800" style="min-width:210px">
+                    <img src="${veh.thumb}" alt="${veh.name}" class="w-full h-24 object-cover rounded-lg bg-slate-100" />
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-bold">Xe đang rảnh</span>
+                        ${a1Badge}
+                    </div>
+                    <h4 class="font-extrabold text-xs text-slate-900 leading-snug">${veh.name}</h4>
+                    <p class="text-[11px] text-slate-500"><i class="bi bi-geo-alt-fill text-indigo-600"></i> ${veh.address}</p>
+                    <div class="flex items-center justify-between bg-slate-50 p-2 rounded-lg border border-slate-100">
+                        <span class="text-[11px] font-semibold text-slate-600"><i class="bi bi-battery-charging text-emerald-600"></i> ${veh.rangeKm}km</span>
+                        <strong class="text-emerald-700 font-black">${Number(veh.price).toLocaleString('vi-VN')}đ/ngày</strong>
+                    </div>
+                    <a href="/Vehicles/Details/${veh.id}" class="block text-center bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-1.5 rounded-lg transition text-[11px]">
+                        <i class="bi bi-calendar2-check"></i> Xem &amp; Đặt thuê ngay
+                    </a>
+                </div>
+            `);
+            vMarker._cityTag = veh.city;
+            vehicleMarkers.push(vMarker);
+        });
+    }
+
+    function setMapLayerMode(mode, btn) {
+        currentLayerMode = mode;
+        document.querySelectorAll('.map-layer-btn').forEach(b => {
+            b.classList.remove('bg-slate-900', 'text-white');
+        });
+        if (btn) {
+            btn.classList.add('bg-slate-900', 'text-white');
+        }
+        if (!stationMap) return;
+
+        const showStations = (mode === 'both' || mode === 'stations');
+        const showVehicles = (mode === 'both' || mode === 'vehicles');
+
+        Object.values(markers).forEach(m => {
+            if (showStations) m.addTo(stationMap);
+            else stationMap.removeLayer(m);
+        });
+
+        vehicleMarkers.forEach(vm => {
+            if (showVehicles) vm.addTo(stationMap);
+            else stationMap.removeLayer(vm);
         });
     }
 
@@ -779,6 +888,18 @@
                 }
             }
         });
+
+        if (stationMap) {
+            vehicleMarkers.forEach(vm => {
+                const vMatch = (currentLayerMode !== 'stations') && (criteria === 'all' || vm._cityTag === criteria);
+                if (vMatch) {
+                    vm.addTo(stationMap);
+                    visibleBounds.push(vm.getLatLng());
+                } else {
+                    stationMap.removeLayer(vm);
+                }
+            });
+        }
 
         if (stationMap && visibleBounds.length > 0) {
             const group = L.featureGroup(visibleBounds.map(ll => L.marker(ll)));

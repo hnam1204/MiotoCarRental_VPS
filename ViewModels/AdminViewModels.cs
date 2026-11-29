@@ -29,6 +29,9 @@ namespace MiotoCarRental.ViewModels
         public decimal TotalRevenue { get; set; }
         public int PendingLicenseCount { get; set; }
         public int TotalUsers { get; set; }
+        public int PlatformGreenKm { get; set; }
+        public double PlatformCo2SavedKg { get; set; }
+        public double PlatformFuelLitersSaved { get; set; }
 
         public List<User> PendingLicenseUsers { get; set; } = new();
         public List<User> AllUsers { get; set; } = new();
@@ -45,6 +48,16 @@ namespace MiotoCarRental.ViewModels
             ActiveVehicles = await _context.Vehicles.CountAsync(v => v.Status == VehicleStatus.Active);
             TotalBookings = await _context.Bookings.CountAsync();
             CompletedBookings = await _context.Bookings.CountAsync(b => b.Status == BookingStatus.Completed);
+            var completedTripsList = await _context.Bookings
+                .Where(b => b.Status == BookingStatus.Completed)
+                .Select(b => new { b.CheckinOdo, b.CheckoutOdo, b.TotalDays })
+                .ToListAsync();
+            PlatformGreenKm = completedTripsList.Sum(b =>
+                (b.CheckoutOdo.HasValue && b.CheckinOdo.HasValue && b.CheckoutOdo.Value > b.CheckinOdo.Value)
+                    ? (b.CheckoutOdo.Value - b.CheckinOdo.Value)
+                    : Math.Max(40, b.TotalDays * 45));
+            PlatformCo2SavedKg = Math.Round(PlatformGreenKm * 0.075, 1);
+            PlatformFuelLitersSaved = Math.Round(PlatformGreenKm * 0.022, 1);
             var revenueAmounts = await _context.Bookings
                 .Where(b => b.Status == BookingStatus.Completed || b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress)
                 .Select(b => b.TotalAmount)
