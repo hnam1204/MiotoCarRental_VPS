@@ -1125,6 +1125,38 @@ public sealed class SecurityAndBookingTests : IDisposable
         Assert.NotEmpty(detailVm.RelatedVehicles);
     }
 
+    [Fact]
+    public void SepayService_RespectsEnabledFlagAndCustomQrUrls_ForVPBankAndMoMo()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PaymentAccounts:MBBank:Enabled"] = "false",
+                ["PaymentAccounts:VPBank:Enabled"] = "true",
+                ["PaymentAccounts:VPBank:AccountNumber"] = "0815740325",
+                ["PaymentAccounts:VPBank:AccountName"] = "TRAN NHAT TAM",
+                ["PaymentAccounts:VPBank:CustomQrUrl"] = "/images/qr/vpbank-qr.png",
+                ["PaymentAccounts:MoMo:Enabled"] = "true",
+                ["PaymentAccounts:MoMo:PhoneNumber"] = "0815740325",
+                ["PaymentAccounts:MoMo:AccountName"] = "TRAN NHAT TAM",
+                ["PaymentAccounts:MoMo:CustomQrUrl"] = "/images/qr/momo-qr.png"
+            })
+            .Build();
+
+        var sepay = new SepayService(config);
+        var channels = sepay.GetAvailableChannels(120000, "EB-QR-TEST");
+
+        Assert.Equal(2, channels.Count);
+        Assert.Equal("VPBank", channels[0].Key);
+        Assert.Equal("/images/qr/vpbank-qr.png", channels[0].QrUrl);
+        Assert.Equal("0815740325", channels[0].AccountNumber);
+        Assert.Equal("TRAN NHAT TAM", channels[0].AccountName);
+
+        Assert.Equal("MoMo", channels[1].Key);
+        Assert.Equal("/images/qr/momo-qr.png", channels[1].QrUrl);
+        Assert.Equal("0815740325", channels[1].AccountNumber);
+    }
+
     public void Dispose()
     {
         _db.Dispose();

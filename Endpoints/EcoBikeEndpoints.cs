@@ -852,7 +852,7 @@ namespace MiotoCarRental.Endpoints
                     await db.SaveChangesAsync();
                 }
 
-                await bookingService.ConfirmDepositAsync(id, $"DEMO-QR-{Guid.NewGuid().ToString()[..8].ToUpper()}", "SEPAY_MBBANK", "MBBank");
+                await bookingService.ConfirmDepositAsync(id, $"DEMO-QR-{Guid.NewGuid().ToString()[..8].ToUpper()}", "SEPAY_VPBANK", "VPBank");
 
                 SetTempMessage(http, "SuccessMessage", "Mô phỏng thanh toán cọc 30% thành công! Đơn hàng đã chuyển sang trạng thái Đã giữ chỗ (Confirmed).");
                 return Results.Redirect($"/Bookings/Details/{id}");

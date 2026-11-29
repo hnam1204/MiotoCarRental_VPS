@@ -87,50 +87,65 @@ namespace MiotoCarRental.Services
         {
             var list = new List<PaymentChannelInfo>();
 
-            // 1. MBBank
-            var mbAcc = _configuration["PaymentAccounts:MBBank:AccountNumber"] ?? "0901000001";
-            var mbName = _configuration["PaymentAccounts:MBBank:AccountName"] ?? "ECOBIKE VIETNAM";
-            list.Add(new PaymentChannelInfo
+            // 1. MBBank (chỉ hiển thị khi Enabled != false)
+            bool mbEnabled = !string.Equals(_configuration["PaymentAccounts:MBBank:Enabled"], "false", StringComparison.OrdinalIgnoreCase);
+            if (mbEnabled)
             {
-                Key = "MBBank",
-                Name = "MBBank (Quân Đội)",
-                Code = "MB",
-                AccountNumber = mbAcc,
-                AccountName = mbName,
-                QrUrl = GetVietQrUrl(amount, content, "MB", mbAcc, mbName),
-                IconClass = "bi bi-bank2",
-                BadgeColor = "blue"
-            });
+                var mbAcc = _configuration["PaymentAccounts:MBBank:AccountNumber"] ?? "0901000001";
+                var mbName = _configuration["PaymentAccounts:MBBank:AccountName"] ?? "ECOBIKE VIETNAM";
+                var mbCustomQr = _configuration["PaymentAccounts:MBBank:CustomQrUrl"];
+                list.Add(new PaymentChannelInfo
+                {
+                    Key = "MBBank",
+                    Name = "MBBank (Quân Đội)",
+                    Code = "MB",
+                    AccountNumber = mbAcc,
+                    AccountName = mbName,
+                    QrUrl = !string.IsNullOrWhiteSpace(mbCustomQr) ? mbCustomQr : GetVietQrUrl(amount, content, "MB", mbAcc, mbName),
+                    IconClass = "bi bi-bank2",
+                    BadgeColor = "blue"
+                });
+            }
 
             // 2. VPBank
-            var vpbAcc = _configuration["PaymentAccounts:VPBank:AccountNumber"] ?? "0902000002";
-            var vpbName = _configuration["PaymentAccounts:VPBank:AccountName"] ?? "ECOBIKE VIETNAM";
-            list.Add(new PaymentChannelInfo
+            bool vpbEnabled = !string.Equals(_configuration["PaymentAccounts:VPBank:Enabled"], "false", StringComparison.OrdinalIgnoreCase);
+            if (vpbEnabled)
             {
-                Key = "VPBank",
-                Name = "VPBank (Thịnh Vượng)",
-                Code = "VPB",
-                AccountNumber = vpbAcc,
-                AccountName = vpbName,
-                QrUrl = GetVietQrUrl(amount, content, "VPB", vpbAcc, vpbName),
-                IconClass = "bi bi-building-fill",
-                BadgeColor = "emerald"
-            });
+                var vpbAcc = _configuration["PaymentAccounts:VPBank:AccountNumber"] ?? "0815740325";
+                var vpbName = _configuration["PaymentAccounts:VPBank:AccountName"] ?? "TRAN NHAT TAM";
+                var vpbCustomQr = _configuration["PaymentAccounts:VPBank:CustomQrUrl"];
+                list.Add(new PaymentChannelInfo
+                {
+                    Key = "VPBank",
+                    Name = "VPBank (Thịnh Vượng)",
+                    Code = "VPB",
+                    AccountNumber = vpbAcc,
+                    AccountName = vpbName,
+                    QrUrl = !string.IsNullOrWhiteSpace(vpbCustomQr) ? vpbCustomQr : GetVietQrUrl(amount, content, "VPB", vpbAcc, vpbName),
+                    IconClass = "bi bi-building-fill",
+                    BadgeColor = "emerald"
+                });
+            }
 
             // 3. Ví MoMo
-            var momoPhone = _configuration["PaymentAccounts:MoMo:PhoneNumber"] ?? "0901000001";
-            var momoName = _configuration["PaymentAccounts:MoMo:AccountName"] ?? "ECOBIKE VIETNAM";
-            list.Add(new PaymentChannelInfo
+            bool momoEnabled = !string.Equals(_configuration["PaymentAccounts:MoMo:Enabled"], "false", StringComparison.OrdinalIgnoreCase);
+            if (momoEnabled)
             {
-                Key = "MoMo",
-                Name = "Ví Điện Tử MoMo",
-                Code = "MOMO",
-                AccountNumber = momoPhone,
-                AccountName = momoName,
-                QrUrl = GetVietQrUrl(amount, content, "MOMO", momoPhone, momoName),
-                IconClass = "bi bi-wallet2",
-                BadgeColor = "pink"
-            });
+                var momoPhone = _configuration["PaymentAccounts:MoMo:PhoneNumber"] ?? "0815740325";
+                var momoName = _configuration["PaymentAccounts:MoMo:AccountName"] ?? "TRAN NHAT TAM";
+                var momoCustomQr = _configuration["PaymentAccounts:MoMo:CustomQrUrl"];
+                list.Add(new PaymentChannelInfo
+                {
+                    Key = "MoMo",
+                    Name = "Ví Điện Tử MoMo",
+                    Code = "MOMO",
+                    AccountNumber = momoPhone,
+                    AccountName = momoName,
+                    QrUrl = !string.IsNullOrWhiteSpace(momoCustomQr) ? momoCustomQr : GetVietQrUrl(amount, content, "MOMO", momoPhone, momoName),
+                    IconClass = "bi bi-wallet2",
+                    BadgeColor = "pink"
+                });
+            }
 
             return list;
         }
