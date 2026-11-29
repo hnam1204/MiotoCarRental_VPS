@@ -131,7 +131,7 @@ namespace MiotoCarRental.Services
             bool momoEnabled = !string.Equals(_configuration["PaymentAccounts:MoMo:Enabled"], "false", StringComparison.OrdinalIgnoreCase);
             if (momoEnabled)
             {
-                var momoPhone = _configuration["PaymentAccounts:MoMo:PhoneNumber"] ?? "0815740325";
+                var momoPhone = _configuration["PaymentAccounts:MoMo:PhoneNumber"] ?? "PSP262081900000029";
                 var momoName = _configuration["PaymentAccounts:MoMo:AccountName"] ?? "TRAN NHAT TAM";
                 var momoCustomQr = _configuration["PaymentAccounts:MoMo:CustomQrUrl"];
                 list.Add(new PaymentChannelInfo
