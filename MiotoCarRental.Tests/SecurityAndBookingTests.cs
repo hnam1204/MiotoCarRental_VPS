@@ -1174,6 +1174,25 @@ public sealed class SecurityAndBookingTests : IDisposable
         Assert.All(search.Results, v => Assert.True(v.PricePerDay <= 90000m));
     }
 
+    [Fact]
+    public void DbInitializer_InitializeTwice_DoesNotLogAnyDatabaseCommandError()
+    {
+        var errorLogs = new List<string>();
+        using var conn = new SqliteConnection("Data Source=:memory:");
+        conn.Open();
+
+        var options = new DbContextOptionsBuilder<MiotoDbContext>()
+            .UseSqlite(conn)
+            .LogTo(msg => errorLogs.Add(msg), Microsoft.Extensions.Logging.LogLevel.Error)
+            .Options;
+
+        using var testDb = new MiotoDbContext(options);
+        DbInitializer.Initialize(testDb);
+        DbInitializer.Initialize(testDb);
+
+        Assert.Empty(errorLogs);
+    }
+
     public void Dispose()
     {
         _db.Dispose();

@@ -47,6 +47,13 @@ builder.Services.AddSwaggerGen(c =>
             Array.Empty<string>()
         }
     });
+
+    // Chỉ đưa các RESTful JSON API (/api/*) vào tài liệu OpenAPI, loại bỏ các form HTML nội bộ tránh lỗi sinh schema
+    c.DocInclusionPredicate((_, api) =>
+    {
+        var path = api.RelativePath?.TrimStart('/');
+        return !string.IsNullOrEmpty(path) && path.StartsWith("api/", StringComparison.OrdinalIgnoreCase);
+    });
 });
 
 // Cấu hình Cookie Authentication (cho Web UI) & JWT Bearer Authentication (bắt buộc cho REST API)
@@ -121,8 +128,8 @@ forwardedOptions.KnownNetworks.Clear();
 forwardedOptions.KnownProxies.Clear();
 app.UseForwardedHeaders(forwardedOptions);
 
-// Health check endpoint phục vụ kiểm tra tự động khi deploy (Zero-downtime health-check)
-app.MapHealthChecks("/health");
+// Health check endpoints phục vụ kiểm tra tự động khi deploy (Zero-downtime health-check)
+app.MapHealthChecks("/health/live").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy", service = "EcoBike", timestamp = DateTime.UtcNow })).AllowAnonymous();
 app.MapGet("/healthz", () => Results.Ok(new { status = "Healthy", service = "EcoBike", timestamp = DateTime.UtcNow })).AllowAnonymous();
 
@@ -131,8 +138,8 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-// Chỉ chuyển hướng HTTPS nếu được bật trong cấu hình (tránh xung đột với Nginx SSL Termination và Kestrel HTTP 5081)
-var httpsRedirectionEnabled = builder.Configuration.GetValue<bool>("HttpsRedirection:Enabled", true);
+// Chỉ chuyển hướng HTTPS nếu được bật rõ ràng trong cấu hình (tránh cảnh báo port HTTPS trên Kestrel HTTP hoặc sau Nginx SSL Termination)
+var httpsRedirectionEnabled = builder.Configuration.GetValue<bool>("HttpsRedirection:Enabled", false);
 if (httpsRedirectionEnabled && !app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();

@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using MiotoCarRental.Models.Entities;
 using MiotoCarRental.Helpers;
@@ -10,15 +11,8 @@ namespace MiotoCarRental.Data
         {
             context.Database.EnsureCreated();
 
-            // Cập nhật schema SQLite tự động cho các cột thanh toán mới nếu đã có database từ trước
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN PaymentMethod TEXT;"); } catch { }
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN PaymentTransactionId TEXT;"); } catch { }
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN PaymentBankCode TEXT;"); } catch { }
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN DepositPaidAt TEXT;"); } catch { }
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN DeliveryAddress TEXT;"); } catch { }
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN CustomerNote TEXT;"); } catch { }
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN RenterSignatureData TEXT;"); } catch { }
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN ContractSignedAt TEXT;"); } catch { }
+            // Kiểm tra PRAGMA table_info trước khi thêm cột mới để không phát sinh lỗi fail DbCommand trên log
+            EnsureBookingColumnsExist(context);
 
             // Tự động khởi tạo bảng DiscountCoupons nếu file mioto.db đã tồn tại từ phiên bản trước
             try
@@ -823,6 +817,71 @@ namespace MiotoCarRental.Data
                     }
                 );
                 context.SaveChanges();
+            }
+        }
+
+        private static void EnsureBookingColumnsExist(MiotoDbContext context)
+        {
+            try
+            {
+                var conn = context.Database.GetDbConnection();
+                bool shouldClose = conn.State != ConnectionState.Open;
+                if (shouldClose)
+                {
+                    conn.Open();
+                }
+
+                try
+                {
+                    var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    using (var cmd = conn.CreateCommand())
+                    {
+                        cmd.CommandText = "PRAGMA table_info('Bookings');";
+                        using var reader = cmd.ExecuteReader();
+                        while (reader.Read())
+                        {
+                            if (!reader.IsDBNull(1))
+                            {
+                                existingColumns.Add(reader.GetString(1));
+                            }
+                        }
+                    }
+
+                    if (existingColumns.Count == 0) return;
+
+                    string[] requiredTextColumns =
+                    {
+                        "PaymentMethod",
+                        "PaymentTransactionId",
+                        "PaymentBankCode",
+                        "DepositPaidAt",
+                        "DeliveryAddress",
+                        "CustomerNote",
+                        "RenterSignatureData",
+                        "ContractSignedAt"
+                    };
+
+                    foreach (var col in requiredTextColumns)
+                    {
+                        if (!existingColumns.Contains(col))
+                        {
+                            using var alterCmd = conn.CreateCommand();
+                            alterCmd.CommandText = $"ALTER TABLE Bookings ADD COLUMN {col} TEXT;";
+                            alterCmd.ExecuteNonQuery();
+                        }
+                    }
+                }
+                finally
+                {
+                    if (shouldClose && conn.State == ConnectionState.Open)
+                    {
+                        conn.Close();
+                    }
+                }
+            }
+            catch
+            {
+                // Bỏ qua nếu môi trường test không sử dụng kết nối SQLite chuẩn
             }
         }
     }
