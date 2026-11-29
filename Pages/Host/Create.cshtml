@@ -17,22 +17,22 @@
                 Điền nhanh thông số theo dòng xe phổ biến:
             </span>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                <button type="button" onclick="fillModel('VinFast', 'Evo200 (Pin LFP 203km)', 'MidRange', 203, 70, 120000, true, 'Pin LFP 3.5 kWh', 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?w=800', 'Xe máy điện VinFast Evo200 đời mới, pin LFP 203km/sạc, kèm củ sạc di động và 2 nón bảo hiểm.')" 
+                <button type="button" onclick="fillModel('VinFast', 'Evo200 (Pin LFP 203km)', 'MidRange', 203, 70, 120000, true, 'Pin LFP 3.5 kWh', 'https://upload.wikimedia.org/wikipedia/commons/0/0e/Vinfast_Evo200_in_XanhSM_Livery.jpg', 'Xe máy điện VinFast Evo200 đời mới, pin LFP 203km/sạc, kèm củ sạc di động và 2 nón bảo hiểm.')" 
                         class="bg-white hover:bg-emerald-50 border border-gray-200 text-gray-800 text-xs font-medium p-2.5 rounded-lg transition text-left">
                     <div class="font-semibold">VinFast Evo200</div>
                     <div class="text-[11px] text-gray-500">120.000đ/ngày • Đô thị</div>
                 </button>
-                <button type="button" onclick="fillModel('VinFast', 'Evo200 Lite (Miễn Bằng A1)', 'Economy', 205, 49, 80000, false, 'Pin LFP 3.5 kWh', 'https://images.unsplash.com/photo-1558981359-219d6364c9c8?w=800', 'Xe máy điện giới hạn 49km/h, không cần bằng lái A1. Thích hợp cho học sinh, sinh viên.')" 
+                <button type="button" onclick="fillModel('VinFast', 'Evo200 Lite (Miễn Bằng A1)', 'Economy', 205, 49, 80000, false, 'Pin LFP 3.5 kWh', 'https://upload.wikimedia.org/wikipedia/commons/f/f7/Vinfast_Evo200_in_Yellow.jpg', 'Xe máy điện giới hạn 49km/h, không cần bằng lái A1. Thích hợp cho học sinh, sinh viên.')" 
                         class="bg-white hover:bg-emerald-50 border border-gray-200 text-gray-800 text-xs font-medium p-2.5 rounded-lg transition text-left">
                     <div class="font-semibold">VinFast Evo200 Lite</div>
                     <div class="text-[11px] text-emerald-600">80.000đ/ngày • Miễn A1</div>
                 </button>
-                <button type="button" onclick="fillModel('Yadea', 'Ocean', 'Economy', 110, 45, 70000, false, 'Ắc quy Graphene TTFAR', 'https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?w=800', 'Yadea Ocean nhỏ gọn, không cần bằng lái A1, tiết kiệm cho sinh viên.')" 
+                <button type="button" onclick="fillModel('Yadea', 'Ocean', 'Economy', 110, 45, 70000, false, 'Ắc quy Graphene TTFAR', 'https://upload.wikimedia.org/wikipedia/commons/2/24/Ola_electric_scooter.jpg', 'Yadea Ocean nhỏ gọn, không cần bằng lái A1, tiết kiệm cho sinh viên.')" 
                         class="bg-white hover:bg-emerald-50 border border-gray-200 text-gray-800 text-xs font-medium p-2.5 rounded-lg transition text-left">
                     <div class="font-semibold">Yadea Ocean</div>
                     <div class="text-[11px] text-emerald-600">70.000đ/ngày • Miễn A1</div>
                 </button>
-                <button type="button" onclick="fillModel('Dat Bike', 'Quantum (Pin 270km)', 'Touring', 270, 100, 180000, true, 'Pin Lithium 7.2 kWh', 'https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?w=800', 'Dat Bike Quantum cốp 41L, pin đi 270km/sạc.')" 
+                <button type="button" onclick="fillModel('Dat Bike', 'Quantum (Pin 270km)', 'Touring', 270, 100, 180000, true, 'Pin Lithium 7.2 kWh', 'https://upload.wikimedia.org/wikipedia/commons/d/dc/BMW_CE_04.jpeg', 'Dat Bike Quantum cốp 41L, pin đi 270km/sạc.')" 
                         class="bg-white hover:bg-emerald-50 border border-gray-200 text-gray-800 text-xs font-medium p-2.5 rounded-lg transition text-left">
                     <div class="font-semibold">Dat Bike Quantum</div>
                     <div class="text-[11px] text-gray-500">180.000đ/ngày • Đường dài</div>
@@ -40,7 +40,7 @@
             </div>
         </div>
 
-        <form action="/Host/Create" method="post" class="space-y-6">
+        <form action="/Host/Create" method="post" enctype="multipart/form-data" class="space-y-6">
             <div asp-validation-summary="ModelOnly" class="p-3 bg-red-50 text-red-700 text-xs rounded-xl font-semibold"></div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -152,14 +152,25 @@
 
             <div>
                 <div class="flex items-center justify-between mb-1.5">
-                    <label asp-for="ThumbnailUrl" class="block text-xs font-bold text-gray-700 uppercase">Link hình ảnh xe thực tế</label>
+                    <label asp-for="ThumbnailUrl" class="block text-xs font-bold text-gray-700 uppercase">Hình ảnh xe máy điện thực tế</label>
                     <span id="previewStatusBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                         <i class="bi bi-check-circle-fill mr-1"></i> Ảnh hợp lệ
                     </span>
                 </div>
-                <input asp-for="ThumbnailUrl" id="bikeThumbnail" placeholder="https://... (Dán link ảnh từ Unsplash, Imgur hoặc website)" 
-                       oninput="handleThumbnailChange(this.value)"
-                       class="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-semibold text-gray-800 focus:outline-none focus:border-emerald-600 focus:bg-white transition" />
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-gray-500 mb-1">Tải file ảnh trực tiếp từ máy (.jpg, .png, .webp):</label>
+                        <input type="file" name="ThumbnailFile" id="bikeThumbnailFile" accept=".jpg,.jpeg,.png,.webp"
+                               onchange="if(this.files && this.files[0]) updateImagePreview(URL.createObjectURL(this.files[0]))"
+                               class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-2 text-xs text-gray-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 cursor-pointer" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-gray-500 mb-1">Hoặc dán link URL ảnh công khai:</label>
+                        <input asp-for="ThumbnailUrl" id="bikeThumbnail" placeholder="https://... (Hoặc chọn nút điền nhanh ở trên)" 
+                               oninput="handleThumbnailChange(this.value)"
+                               class="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-semibold text-gray-800 focus:outline-none focus:border-emerald-600 focus:bg-white transition" />
+                    </div>
+                </div>
 
                 <!-- Live Image Preview Container -->
                 <div class="mt-3">

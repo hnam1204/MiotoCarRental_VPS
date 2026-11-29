@@ -1,11 +1,13 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiotoCarRental.Data;
+using MiotoCarRental.Helpers;
 using MiotoCarRental.Models.Entities;
 
 namespace MiotoCarRental.ViewModels
@@ -92,6 +94,9 @@ namespace MiotoCarRental.ViewModels
         [BindProperty]
         public string? ThumbnailUrl { get; set; }
 
+        [BindProperty]
+        public IFormFile? ThumbnailFile { get; set; }
+
         public void OnGet() { }
 
         public async Task<IActionResult> OnPostAsync()
@@ -110,11 +115,26 @@ namespace MiotoCarRental.ViewModels
                 return Page();
             }
 
-            string finalThumbnail = string.IsNullOrWhiteSpace(ThumbnailUrl)
-                ? (Brand == "Dat Bike"
-                    ? "https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?auto=format&fit=crop&w=800&q=80"
-                    : "https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80")
-                : ThumbnailUrl.Trim();
+            string finalThumbnail;
+            if (ThumbnailFile != null && ThumbnailFile.Length > 0)
+            {
+                var webRoot = HttpContext?.RequestServices.GetService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>()?.WebRootPath;
+                var uploadRes = await FileUploadHelper.SaveImageAsync(ThumbnailFile, "vehicles", webRoot);
+                if (!uploadRes.Success || string.IsNullOrWhiteSpace(uploadRes.RelativeUrl))
+                {
+                    ModelState.AddModelError("ThumbnailUrl", uploadRes.ErrorMessage ?? "Không thể tải ảnh xe lên hệ thống.");
+                    return Page();
+                }
+                finalThumbnail = uploadRes.RelativeUrl;
+            }
+            else if (!string.IsNullOrWhiteSpace(ThumbnailUrl))
+            {
+                finalThumbnail = ThumbnailUrl.Trim();
+            }
+            else
+            {
+                finalThumbnail = EcoBikeImageHelper.GetVehicleThumbnail(Model);
+            }
 
             var vehicle = new Vehicle
             {
@@ -287,6 +307,9 @@ namespace MiotoCarRental.ViewModels
         [BindProperty]
         public string? ThumbnailUrl { get; set; }
 
+        [BindProperty]
+        public IFormFile? ThumbnailFile { get; set; }
+
         public async Task<IActionResult> OnGetAsync(int id)
         {
             if (_context == null) return NotFound();
@@ -370,7 +393,18 @@ namespace MiotoCarRental.ViewModels
             vehicle.LimitKmPerDay = LimitKmPerDay;
             vehicle.OverKmFee = OverKmFee;
             vehicle.Description = Description?.Trim();
-            if (!string.IsNullOrWhiteSpace(ThumbnailUrl))
+            if (ThumbnailFile != null && ThumbnailFile.Length > 0)
+            {
+                var webRoot = HttpContext?.RequestServices.GetService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>()?.WebRootPath;
+                var uploadRes = await FileUploadHelper.SaveImageAsync(ThumbnailFile, "vehicles", webRoot);
+                if (!uploadRes.Success || string.IsNullOrWhiteSpace(uploadRes.RelativeUrl))
+                {
+                    ModelState.AddModelError("ThumbnailUrl", uploadRes.ErrorMessage ?? "Không thể tải ảnh xe lên hệ thống.");
+                    return Page();
+                }
+                vehicle.ThumbnailUrl = uploadRes.RelativeUrl;
+            }
+            else if (!string.IsNullOrWhiteSpace(ThumbnailUrl))
             {
                 vehicle.ThumbnailUrl = ThumbnailUrl.Trim();
             }
@@ -380,6 +414,11 @@ namespace MiotoCarRental.ViewModels
             if (TempData != null)
             {
                 TempData["SuccessMessage"] = $"Cập nhật thông tin xe [{vehicle.Brand} {vehicle.Model} - {vehicle.LicensePlate}] thành công!";
+            }
+
+            if (isAdmin && vehicle.HostId != currentUserId)
+            {
+                return Redirect("/Admin#vehicles");
             }
             return Redirect("/Host");
         }

@@ -53,10 +53,13 @@ namespace MiotoCarRental.ViewModels
 
         public List<Vehicle> Results { get; set; } = new();
         public int TotalCount { get; set; }
+        public int FleetTotalCount { get; set; }
 
         public async Task OnGetAsync()
         {
             if (_context == null) return;
+
+            FleetTotalCount = await _context.Vehicles.CountAsync(v => v.Status == VehicleStatus.Active);
 
             var query = _context.Vehicles
                 .Where(v => v.Status == VehicleStatus.Active)

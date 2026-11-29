@@ -354,7 +354,7 @@ namespace MiotoCarRental.Endpoints
                 return Results.Redirect("/");
             }).DisableAntiforgery();
 
-            app.MapPost("/Account/UpdateLicense", [Authorize] async (HttpContext http, MiotoDbContext db, [FromForm] string licenseNo, [FromForm] string? licenseImageUrl) =>
+            app.MapPost("/Account/UpdateLicense", [Authorize] async (HttpContext http, MiotoDbContext db, IWebHostEnvironment env) =>
             {
                 var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
                 if (int.TryParse(userIdStr, out int userId))
@@ -362,8 +362,37 @@ namespace MiotoCarRental.Endpoints
                     var user = await db.Users.FindAsync(userId);
                     if (user != null)
                     {
-                        user.DriverLicenseNo = licenseNo.Trim();
-                        user.DriverLicenseImage = licenseImageUrl ?? "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600";
+                        var form = await http.Request.ReadFormAsync();
+                        var licenseNo = form["licenseNo"].ToString().Trim();
+                        var licenseImageUrl = form["licenseImageUrl"].ToString().Trim();
+                        var licenseFile = form.Files.GetFile("licenseFile");
+
+                        if (string.IsNullOrWhiteSpace(licenseNo))
+                        {
+                            SetTempMessage(http, "ErrorMessage", "Vui lòng nhập Số Giấy phép lái xe.");
+                            return Results.Redirect("/Account/Profile");
+                        }
+
+                        if (licenseFile != null && licenseFile.Length > 0)
+                        {
+                            var uploadRes = await FileUploadHelper.SaveImageAsync(licenseFile, "licenses", env.WebRootPath);
+                            if (!uploadRes.Success)
+                            {
+                                SetTempMessage(http, "ErrorMessage", uploadRes.ErrorMessage ?? "Không thể tải ảnh GPLX lên hệ thống.");
+                                return Results.Redirect("/Account/Profile");
+                            }
+                            user.DriverLicenseImage = uploadRes.RelativeUrl;
+                        }
+                        else if (!string.IsNullOrWhiteSpace(licenseImageUrl))
+                        {
+                            user.DriverLicenseImage = licenseImageUrl;
+                        }
+                        else if (string.IsNullOrWhiteSpace(user.DriverLicenseImage))
+                        {
+                            user.DriverLicenseImage = "/images/sample-gplx-a1.svg";
+                        }
+
+                        user.DriverLicenseNo = licenseNo;
                         user.DriverLicenseStatus = DriverLicenseStatus.Pending;
                         user.RejectionReason = null;
                         await db.SaveChangesAsync();
@@ -371,6 +400,107 @@ namespace MiotoCarRental.Endpoints
                         SetTempMessage(http, "SuccessMessage", "Đã gửi hồ sơ Giấy phép lái xe thành công! Hồ sơ đang ở trạng thái Chờ Ban Quản trị phê duyệt.");
                     }
                 }
+                return Results.Redirect("/Account/Profile");
+            }).DisableAntiforgery();
+
+            app.MapPost("/Account/UpdateProfile", [Authorize] async (HttpContext http, MiotoDbContext db, IWebHostEnvironment env) =>
+            {
+                var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!int.TryParse(userIdStr, out int userId)) return Results.Redirect("/Account/Login");
+
+                var user = await db.Users.FindAsync(userId);
+                if (user == null) return Results.Redirect("/Account/Login");
+
+                var form = await http.Request.ReadFormAsync();
+                var fullName = form["fullName"].ToString().Trim();
+                var phone = form["phone"].ToString().Trim();
+                var avatarUrl = form["avatarUrl"].ToString().Trim();
+                var avatarFile = form.Files.GetFile("avatarFile");
+
+                if (string.IsNullOrWhiteSpace(fullName))
+                {
+                    SetTempMessage(http, "ErrorMessage", "Tên tài khoản không được để trống.");
+                    return Results.Redirect("/Account/Profile");
+                }
+
+                if (!System.Text.RegularExpressions.Regex.IsMatch(phone, @"^0\d{9}$"))
+                {
+                    SetTempMessage(http, "ErrorMessage", "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.");
+                    return Results.Redirect("/Account/Profile");
+                }
+
+                if (await db.Users.AnyAsync(u => u.Id != userId && u.Phone == phone))
+                {
+                    SetTempMessage(http, "ErrorMessage", "Số điện thoại này đã được sử dụng bởi một tài khoản khác.");
+                    return Results.Redirect("/Account/Profile");
+                }
+
+                if (avatarFile != null && avatarFile.Length > 0)
+                {
+                    var uploadRes = await FileUploadHelper.SaveImageAsync(avatarFile, "avatars", env.WebRootPath);
+                    if (!uploadRes.Success)
+                    {
+                        SetTempMessage(http, "ErrorMessage", uploadRes.ErrorMessage ?? "Không thể tải ảnh đại diện.");
+                        return Results.Redirect("/Account/Profile");
+                    }
+                    user.AvatarUrl = uploadRes.RelativeUrl;
+                }
+                else if (!string.IsNullOrWhiteSpace(avatarUrl))
+                {
+                    user.AvatarUrl = avatarUrl;
+                }
+
+                user.FullName = fullName;
+                user.Phone = phone;
+                await db.SaveChangesAsync();
+                await SignInUserAsync(http, user, true);
+
+                SetTempMessage(http, "SuccessMessage", "Đã cập nhật thông tin hồ sơ cá nhân thành công!");
+                return Results.Redirect("/Account/Profile");
+            }).DisableAntiforgery();
+
+            app.MapPost("/Account/ChangePassword", [Authorize] async (HttpContext http, MiotoDbContext db, IPasswordService passwordService) =>
+            {
+                var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!int.TryParse(userIdStr, out int userId)) return Results.Redirect("/Account/Login");
+
+                var user = await db.Users.FindAsync(userId);
+                if (user == null) return Results.Redirect("/Account/Login");
+
+                var form = await http.Request.ReadFormAsync();
+                var currentPassword = form["currentPassword"].ToString();
+                var newPassword = form["newPassword"].ToString();
+                var confirmPassword = form["confirmPassword"].ToString();
+
+                if (string.IsNullOrWhiteSpace(currentPassword) || string.IsNullOrWhiteSpace(newPassword))
+                {
+                    SetTempMessage(http, "ErrorMessage", "Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.");
+                    return Results.Redirect("/Account/Profile");
+                }
+
+                if (newPassword.Length < 6)
+                {
+                    SetTempMessage(http, "ErrorMessage", "Mật khẩu mới phải có ít nhất 6 ký tự.");
+                    return Results.Redirect("/Account/Profile");
+                }
+
+                if (newPassword != confirmPassword)
+                {
+                    SetTempMessage(http, "ErrorMessage", "Mật khẩu xác nhận không trùng khớp.");
+                    return Results.Redirect("/Account/Profile");
+                }
+
+                var verify = passwordService.VerifyAndUpgrade(user, currentPassword);
+                if (verify == Microsoft.AspNetCore.Identity.PasswordVerificationResult.Failed)
+                {
+                    SetTempMessage(http, "ErrorMessage", "Mật khẩu hiện tại không chính xác!");
+                    return Results.Redirect("/Account/Profile");
+                }
+
+                user.PasswordHash = passwordService.HashPassword(user, newPassword);
+                await db.SaveChangesAsync();
+
+                SetTempMessage(http, "SuccessMessage", "Đổi mật khẩu thành công! Tài khoản của bạn đã được bảo mật với mật khẩu mới.");
                 return Results.Redirect("/Account/Profile");
             }).DisableAntiforgery();
 
@@ -751,6 +881,45 @@ namespace MiotoCarRental.Endpoints
                 await bookingService.CheckoutVehicleAsync(id, odo, fuelLevel);
                 SetTempMessage(http, "SuccessMessage", "Nghiệm thu trả xe thành công! Đã tạo hóa đơn quyết toán 70% còn lại.");
                 return Results.Redirect($"/Bookings/Details/{id}");
+            }).DisableAntiforgery();
+
+            app.MapPost("/Bookings/Cancel", [Authorize] async (HttpContext http, MiotoDbContext db, [FromForm] int bookingId, [FromForm] string? reason) =>
+            {
+                var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!int.TryParse(userIdStr, out int currentUserId)) return Results.Redirect("/Account/Login");
+
+                var booking = await db.Bookings.Include(b => b.Vehicle).FirstOrDefaultAsync(b => b.Id == bookingId);
+                if (booking == null) return Results.NotFound();
+
+                bool isAdmin = http.User.IsInRole("Admin");
+                bool isRenter = booking.RenterId == currentUserId;
+                bool isHost = booking.Vehicle != null && booking.Vehicle.HostId == currentUserId;
+
+                if (!isAdmin && !isRenter && !isHost)
+                {
+                    return Results.Redirect("/Account/AccessDenied");
+                }
+
+                if (booking.Status != BookingStatus.Pending && booking.Status != BookingStatus.AwaitingPayment)
+                {
+                    SetTempMessage(http, "ErrorMessage", "Chỉ có thể hủy đơn khi chưa đặt cọc hoặc chưa bắt đầu hành trình.");
+                    return Results.Redirect($"/Bookings/Details/{bookingId}");
+                }
+
+                booking.Status = BookingStatus.Cancelled;
+                booking.CancellationReason = string.IsNullOrWhiteSpace(reason)
+                    ? "Khách thuê chủ động hủy đơn trước khi thanh toán cọc."
+                    : reason.Trim();
+
+                var blockedDates = await db.CalendarBlockeds.Where(c => c.BookingId == bookingId).ToListAsync();
+                if (blockedDates.Any())
+                {
+                    db.CalendarBlockeds.RemoveRange(blockedDates);
+                }
+
+                await db.SaveChangesAsync();
+                SetTempMessage(http, "SuccessMessage", $"Đã hủy đơn đặt xe #{booking.BookingCode} và giải phóng lịch xe thành công.");
+                return Results.Redirect($"/Bookings/Details/{bookingId}");
             }).DisableAntiforgery();
 
             app.MapPost("/Bookings/AddReview", [Authorize] async (HttpContext http, MiotoDbContext db, [FromForm] int bookingId, [FromForm] int rating, [FromForm] string? comment) =>

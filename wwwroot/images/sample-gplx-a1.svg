@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400">
+  <defs>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="50%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#fef9c3"/>
+    </linearGradient>
+    <linearGradient id="headerBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#b91c1c"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="624" height="384" rx="22" fill="url(#cardBg)" stroke="#d97706" stroke-width="3"/>
+  <rect x="8" y="8" width="624" height="74" rx="20" fill="url(#headerBar)"/>
+  <rect x="8" y="60" width="624" height="22" fill="url(#headerBar)"/>
+  <text x="320" y="38" text-anchor="middle" fill="#fef08a" font-family="Arial, sans-serif" font-size="14" font-weight="bold">BỘ GIAO THÔNG VẬN TẢI — CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</text>
+  <text x="320" y="65" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="20" font-weight="bold">GIẤY PHÉP LÁI XE / DRIVER'S LICENSE</text>
+
+  <!-- Photo Box -->
+  <rect x="34" y="106" width="142" height="186" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+  <circle cx="105" cy="170" r="34" fill="#60a5fa"/>
+  <path d="M55 276 C55 228, 155 228, 155 276 Z" fill="#3b82f6"/>
+  <text x="105" y="314" text-anchor="middle" fill="#92400e" font-family="Arial, sans-serif" font-size="12" font-weight="bold">HẠNG / CLASS: A1</text>
+  <rect x="52" y="324" width="106" height="34" rx="8" fill="#059669"/>
+  <text x="105" y="346" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="14" font-weight="bold">KHÔNG THỜI HẠN</text>
+
+  <!-- Info Fields -->
+  <text x="202" y="122" fill="#dc2626" font-family="Arial, sans-serif" font-size="16" font-weight="bold">Số / No: 790249901234</text>
+  <text x="202" y="154" fill="#78350f" font-family="Arial, sans-serif" font-size="13">Họ tên / Full name:</text>
+  <text x="202" y="176" fill="#111827" font-family="Arial, sans-serif" font-size="18" font-weight="bold">LÊ HOÀNG NAM</text>
+
+  <text x="202" y="206" fill="#78350f" font-family="Arial, sans-serif" font-size="13">Ngày sinh / DOB: 12/04/2003</text>
+  <text x="415" y="206" fill="#78350f" font-family="Arial, sans-serif" font-size="13">Quốc tịch: VIỆT NAM</text>
+
+  <text x="202" y="236" fill="#78350f" font-family="Arial, sans-serif" font-size="13">Nơi cư trú / Address:</text>
+  <text x="202" y="256" fill="#1f2937" font-family="Arial, sans-serif" font-size="14" font-weight="bold">TP. Thủ Đức, Thành phố Hồ Chí Minh</text>
+
+  <text x="202" y="292" fill="#78350f" font-family="Arial, sans-serif" font-size="12">Mô tô hai bánh có dung tích xi-lanh từ 50 cm3 đến dưới 175 cm3</text>
+  <text x="202" y="310" fill="#065f46" font-family="Arial, sans-serif" font-size="12" font-weight="bold">Hợp lệ điều khiển xe máy điện trên 50 km/h (EcoBike eKYC Sample)</text>
+
+  <!-- Official Stamp Mock -->
+  <circle cx="540" cy="326" r="38" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="4,2" opacity="0.8"/>
+  <text x="540" y="323" text-anchor="middle" fill="#dc2626" font-family="Arial, sans-serif" font-size="10" font-weight="bold">ĐÃ ĐỐI SOÁT</text>
+  <text x="540" y="337" text-anchor="middle" fill="#dc2626" font-family="Arial, sans-serif" font-size="9" font-weight="bold">MẪU HỒ SƠ A1</text>
+</svg>

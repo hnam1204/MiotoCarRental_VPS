@@ -100,10 +100,15 @@ namespace MiotoCarRental.Data
                     PasswordHash = "123456",
                     Role = UserRole.Renter,
                     DriverLicenseNo = "GPLX-A1-99C123",
-                    DriverLicenseImage = "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600",
+                    DriverLicenseImage = "/images/sample-gplx-a1.svg",
                     DriverLicenseStatus = DriverLicenseStatus.Pending
                 };
                 context.Users.Add(pendingRenter);
+            }
+            else if (string.IsNullOrWhiteSpace(pendingRenter.DriverLicenseImage) ||
+                     pendingRenter.DriverLicenseImage.Contains("1589829545856", StringComparison.OrdinalIgnoreCase))
+            {
+                pendingRenter.DriverLicenseImage = "/images/sample-gplx-a1.svg";
             }
             context.SaveChanges();
 

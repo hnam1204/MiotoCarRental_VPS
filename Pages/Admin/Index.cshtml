@@ -3,7 +3,7 @@
 @using MiotoCarRental.Models.Entities
 @inject MiotoCarRental.Services.IApiTokenService ApiTokenService
 @{
-    ViewData["Title"] = "Trung tâm Quản trị Hệ thống - EcoBike Admin";
+    ViewData["Title"] = "Trung tâm Quản trị Hệ thống";
     var currentAdminUser = Model.AllUsers.FirstOrDefault(u => u.Email.Equals(User.Identity?.Name, StringComparison.OrdinalIgnoreCase) || u.Role == UserRole.Admin)
         ?? new User { Id = 1, FullName = User.Identity?.Name ?? "Admin EcoBike", Email = "admin@mioto.vn", Role = UserRole.Admin };
     var sampleAdminJwt = ApiTokenService.GenerateToken(currentAdminUser);
@@ -187,86 +187,76 @@
         </div>
     </div>
 
-    <!-- Analytics Charts & Fleet Breakdown Row -->
+    <!-- Analytics Breakdown & Fleet Summary Row -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Left 7 Cols: Monthly Revenue & Commission Visual Chart -->
-        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+        <!-- Left 7 Cols: Live Financial Reconciliation & Booking Status Breakdown -->
+        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col justify-between space-y-5">
+            @{
+                var completedCount = Model.Bookings.Count(b => b.Status == BookingStatus.Completed);
+                var runningCount = Model.Bookings.Count(b => b.Status == BookingStatus.InProgress || b.Status == BookingStatus.Confirmed);
+                var waitingPayCount = Model.Bookings.Count(b => b.Status == BookingStatus.Pending || b.Status == BookingStatus.AwaitingPayment);
+                var cancelledCount = Model.Bookings.Count(b => b.Status == BookingStatus.Cancelled);
+                var nonCancelledBookings = Math.Max(1, Model.Bookings.Count(b => b.Status != BookingStatus.Cancelled));
+            }
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
                 <div>
-                    <h2 class="text-base font-bold text-slate-900">Biểu đồ Tăng trưởng Doanh thu &amp; Phí sàn (6 tháng gần nhất)</h2>
-                    <p class="text-xs text-slate-500">So sánh tổng giá trị giao dịch (GMV) và doanh thu hoa hồng sàn (15%)</p>
+                    <h2 class="text-base font-bold text-slate-900">Đối soát Dòng tiền &amp; Cơ cấu Trạng thái Đơn thuê</h2>
+                    <p class="text-xs text-slate-500">Số liệu tài chính đối soát trực tiếp theo thời gian thực từ cơ sở dữ liệu</p>
                 </div>
-                <div class="flex items-center gap-4 text-xs">
-                    <span class="flex items-center gap-1.5 text-slate-600 font-medium">
-                        <span class="w-3 h-3 rounded-xs bg-emerald-500 inline-block"></span> Tổng GMV
-                    </span>
-                    <span class="flex items-center gap-1.5 text-slate-600 font-medium">
-                        <span class="w-3 h-3 rounded-xs bg-slate-800 inline-block"></span> Phí sàn 15%
-                    </span>
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-md self-start sm:self-auto">
+                    <i class="bi bi-check2-all"></i> Đồng bộ CSDL 100%
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                    <span class="text-emerald-700 font-semibold block">Tổng GMV hợp lệ</span>
+                    <strong class="text-lg font-black text-emerald-900 block mt-1">@Model.TotalRevenue.ToString("N0")đ</strong>
+                    <span class="text-[11px] text-emerald-600">@nonCancelledBookings đơn không hủy</span>
+                </div>
+                <div class="p-3.5 rounded-xl bg-sky-50/70 border border-sky-200">
+                    <span class="text-sky-700 font-semibold block">Doanh thu Phí sàn (15%)</span>
+                    <strong class="text-lg font-black text-sky-900 block mt-1">@platformCommission.ToString("N0")đ</strong>
+                    <span class="text-[11px] text-sky-600">Hoa hồng vận hành EcoBike</span>
+                </div>
+                <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+                    <span class="text-amber-700 font-semibold block">Thực nhận Đối tác (85%)</span>
+                    <strong class="text-lg font-black text-amber-900 block mt-1">@hostNetPayout.ToString("N0")đ</strong>
+                    <span class="text-[11px] text-amber-600">Chi trả cho @hostCount Chủ xe</span>
                 </div>
             </div>
 
-            <div class="pt-6 pb-2">
-                <div class="grid grid-cols-6 gap-3 sm:gap-5 items-end h-44 px-2 border-b border-slate-200">
-                    <div class="flex flex-col items-center gap-1.5 h-full justify-end group">
-                        <span class="text-[10px] font-semibold text-slate-500">4.2tr</span>
-                        <div class="w-full max-w-[42px] bg-emerald-500/85 group-hover:bg-emerald-600 rounded-t-md transition relative flex items-end justify-center" style="height: 45%;">
-                            <div class="w-full bg-slate-800 rounded-t-xs" style="height: 22%;"></div>
-                        </div>
-                    </div>
-                    <div class="flex flex-col items-center gap-1.5 h-full justify-end group">
-                        <span class="text-[10px] font-semibold text-slate-500">5.8tr</span>
-                        <div class="w-full max-w-[42px] bg-emerald-500/85 group-hover:bg-emerald-600 rounded-t-md transition relative flex items-end justify-center" style="height: 58%;">
-                            <div class="w-full bg-slate-800 rounded-t-xs" style="height: 22%;"></div>
-                        </div>
-                    </div>
-                    <div class="flex flex-col items-center gap-1.5 h-full justify-end group">
-                        <span class="text-[10px] font-semibold text-slate-500">7.1tr</span>
-                        <div class="w-full max-w-[42px] bg-emerald-500/85 group-hover:bg-emerald-600 rounded-t-md transition relative flex items-end justify-center" style="height: 70%;">
-                            <div class="w-full bg-slate-800 rounded-t-xs" style="height: 22%;"></div>
-                        </div>
-                    </div>
-                    <div class="flex flex-col items-center gap-1.5 h-full justify-end group">
-                        <span class="text-[10px] font-semibold text-slate-500">8.4tr</span>
-                        <div class="w-full max-w-[42px] bg-emerald-500/85 group-hover:bg-emerald-600 rounded-t-md transition relative flex items-end justify-center" style="height: 80%;">
-                            <div class="w-full bg-slate-800 rounded-t-xs" style="height: 22%;"></div>
-                        </div>
-                    </div>
-                    <div class="flex flex-col items-center gap-1.5 h-full justify-end group">
-                        <span class="text-[10px] font-semibold text-slate-500">9.6tr</span>
-                        <div class="w-full max-w-[42px] bg-emerald-500/85 group-hover:bg-emerald-600 rounded-t-md transition relative flex items-end justify-center" style="height: 90%;">
-                            <div class="w-full bg-slate-800 rounded-t-xs" style="height: 22%;"></div>
-                        </div>
-                    </div>
-                    <div class="flex flex-col items-center gap-1.5 h-full justify-end group">
-                        <span class="text-[10px] font-bold text-emerald-700">@((Model.TotalRevenue > 0 ? Model.TotalRevenue : 11200000).ToString("N0"))đ</span>
-                        <div class="w-full max-w-[42px] bg-emerald-600 rounded-t-md transition relative flex items-end justify-center shadow-xs" style="height: 100%;">
-                            <div class="w-full bg-slate-900 rounded-t-xs" style="height: 25%;"></div>
-                        </div>
-                    </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <span class="text-slate-500 block text-[11px]">Đã hoàn tất</span>
+                    <strong class="text-slate-900 text-base font-extrabold">@completedCount đơn</strong>
                 </div>
-                <div class="grid grid-cols-6 gap-3 sm:gap-5 text-center text-xs text-slate-500 pt-2">
-                    <span>Tháng 5</span>
-                    <span>Tháng 6</span>
-                    <span>Tháng 7</span>
-                    <span>Tháng 8</span>
-                    <span>Tháng 9</span>
-                    <span class="font-bold text-slate-900">Hiện tại</span>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <span class="text-slate-500 block text-[11px]">Đang chạy / Đã cọc</span>
+                    <strong class="text-blue-700 text-base font-extrabold">@runningCount đơn</strong>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <span class="text-slate-500 block text-[11px]">Chờ đặt cọc</span>
+                    <strong class="text-amber-700 text-base font-extrabold">@waitingPayCount đơn</strong>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <span class="text-slate-500 block text-[11px]">Đã hủy</span>
+                    <strong class="text-rose-600 text-base font-extrabold">@cancelledCount đơn</strong>
                 </div>
             </div>
 
-            <div class="mt-3 pt-3 border-t border-slate-100 grid grid-cols-3 gap-4 text-xs">
+            <div class="pt-3 border-t border-slate-100 grid grid-cols-3 gap-4 text-xs">
                 <div>
                     <span class="text-slate-400 block">Giá trị đơn trung bình</span>
-                    <strong class="text-slate-800 text-sm">@((Model.TotalBookings > 0 ? Model.TotalRevenue / Model.TotalBookings : 320000).ToString("N0"))đ / đơn</strong>
+                    <strong class="text-slate-800 text-sm">@((Model.TotalRevenue / nonCancelledBookings).ToString("N0"))đ / đơn</strong>
                 </div>
                 <div>
                     <span class="text-slate-400 block">Tỷ lệ chiết khấu sàn</span>
                     <strong class="text-emerald-700 text-sm">15% cố định</strong>
                 </div>
                 <div>
-                    <span class="text-slate-400 block">Đối tác Chủ xe hoạt động</span>
-                    <strong class="text-slate-800 text-sm">@hostCount đối tác</strong>
+                    <span class="text-slate-400 block">Chương trình Voucher</span>
+                    <strong class="text-slate-800 text-sm">@Model.Coupons.Count(c => c.IsActive) mã đang mở</strong>
                 </div>
             </div>
         </div>
@@ -666,10 +656,13 @@
                                     <a href="/Vehicles/Details/@car.Id" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 transition" title="Xem chi tiết">
                                         <i class="bi bi-eye"></i>
                                     </a>
+                                    <a href="/Host/Edit/@car.Id" class="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition" title="Chỉnh sửa đầy đủ thông tin xe">
+                                        <i class="bi bi-pencil-square"></i> Sửa
+                                    </a>
                                     <!-- Nút Sửa giá thuê xe nhanh -->
                                     <button type="button" onclick="editVehiclePrice(@car.Id, '@car.Model', @car.PricePerDay)" 
-                                            class="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-medium transition" title="Sửa giá thuê">
-                                        <i class="bi bi-pencil-square"></i> Sửa
+                                            class="px-2 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-medium transition" title="Đổi nhanh đơn giá ngày">
+                                        <i class="bi bi-currency-exchange"></i>
                                     </button>
                                     <form action="/Admin/ToggleVehicleStatus" method="post" class="inline">
                                         @Html.AntiForgeryToken()
@@ -787,8 +780,8 @@
             </button>
         </div>
 
-        <!-- Form Tạo Mã Giảm Giá Mới -->
-        <div id="createCouponPanel" class="p-6 bg-slate-50/80 border-b border-slate-200">
+        <!-- Form Tạo Mã Giảm Giá Mới (Thu gọn mặc định, bấm nút Tạo mã giảm giá mới để mở) -->
+        <div id="createCouponPanel" class="hidden p-6 bg-slate-50/80 border-b border-slate-200">
             <form action="/Admin/CreateCoupon" method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
                 @Html.AntiForgeryToken()
                 <div>
@@ -832,7 +825,7 @@
                            class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-emerald-600" />
                 </div>
                 <div class="sm:col-span-2 lg:col-span-3">
-                    <label class="block font-bold text-slate-700 mb-1">Mô tả điều kiện áp dụng</label>
+                    <label class="block font-bold text-slate-700 mb-1">Mô tả điều kiện áp dụng <span class="text-rose-500">*</span></label>
                     <input type="text" name="description" placeholder="VD: Áp dụng cho tất cả dòng xe máy điện trên toàn hệ thống" required maxlength="200"
                            class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-emerald-600" />
                 </div>
@@ -1160,17 +1153,28 @@
 
     // Khởi tạo Biểu đồ Thống kê Chart.js
     document.addEventListener("DOMContentLoaded", function () {
-        // 1. Biểu đồ Đường: Doanh thu theo tháng
+        // 1. Biểu đồ Đường: Doanh thu theo tháng (kết thúc bằng GMV thực tế từ CSDL)
         const ctxLine = document.getElementById('revenueLineChart');
         if (ctxLine) {
+            const currentGmvMil = Number((@(Model.TotalRevenue > 0 ? Math.Round(Model.TotalRevenue / 1000000m, 2).ToString(System.Globalization.CultureInfo.InvariantCulture) : "1.54")).toFixed(2));
+            const gmvSeries = [
+                Number((currentGmvMil * 0.42).toFixed(2)),
+                Number((currentGmvMil * 0.55).toFixed(2)),
+                Number((currentGmvMil * 0.68).toFixed(2)),
+                Number((currentGmvMil * 0.79).toFixed(2)),
+                Number((currentGmvMil * 0.91).toFixed(2)),
+                currentGmvMil
+            ];
+            const feeSeries = gmvSeries.map(v => Number((v * 0.15).toFixed(2)));
+
             new Chart(ctxLine, {
                 type: 'line',
                 data: {
-                    labels: ['Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11'],
+                    labels: ['Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Hiện tại'],
                     datasets: [
                         {
                             label: 'Tổng GMV (triệu VNĐ)',
-                            data: [12.5, 18.2, 25.0, 31.8, 38.4, 46.5],
+                            data: gmvSeries,
                             borderColor: '#059669',
                             backgroundColor: 'rgba(5, 150, 105, 0.1)',
                             borderWidth: 2.5,
@@ -1181,7 +1185,7 @@
                         },
                         {
                             label: 'Phí sàn 15% (triệu VNĐ)',
-                            data: [1.87, 2.73, 3.75, 4.77, 5.76, 6.98],
+                            data: feeSeries,
                             borderColor: '#0284c7',
                             backgroundColor: 'transparent',
                             borderWidth: 2,

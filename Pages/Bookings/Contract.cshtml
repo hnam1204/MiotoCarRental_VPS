@@ -201,7 +201,7 @@
                 <div class="mt-8 pt-6 border-t border-dashed border-slate-300 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
                     <div class="text-slate-500 space-y-1 text-center sm:text-left">
                         <p><strong>Xác thực bởi:</strong> Nền tảng Cho thuê Xe máy điện Thông minh EcoBike Platform</p>
-                        <p>Mã hóa chuỗi khối (Blockchain Proof): <code>0x@Model.BookingCode.ToLower()9a8b7c6d5e</code></p>
+                        <p>Mã hóa chuỗi khối (Blockchain Proof): <code>0x@(Model.BookingCode.ToLower().Replace("-", ""))9a8b7c6d5e</code></p>
                         <p>Hợp đồng điện tử có giá trị pháp lý tương đương văn bản theo Luật Giao dịch Điện tử số 20/2023/QH15.</p>
                     </div>
                     <div class="border-2 border-red-600 text-red-600 rounded-xl p-3 text-center uppercase font-black text-[10px] tracking-widest shrink-0 shadow-xs bg-red-50/40">

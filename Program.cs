@@ -138,7 +138,16 @@ if (httpsRedirectionEnabled && !app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        if (ctx.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
+        }
+    }
+});
 app.UseRouting();
 
 // Kích hoạt Swagger JSON (/swagger/v1/swagger.json) & Official Swashbuckle UI (/swagger-ui)

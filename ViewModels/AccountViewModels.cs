@@ -243,6 +243,7 @@ namespace MiotoCarRental.ViewModels
         public string FullName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string Phone { get; set; } = string.Empty;
+        public string? AvatarUrl { get; set; }
         public UserRole Role { get; set; }
         public string? DriverLicenseNo { get; set; }
         public string? DriverLicenseImage { get; set; }
@@ -263,6 +264,7 @@ namespace MiotoCarRental.ViewModels
             FullName = user.FullName;
             Email = user.Email;
             Phone = user.Phone;
+            AvatarUrl = user.AvatarUrl;
             Role = user.Role;
             DriverLicenseNo = user.DriverLicenseNo;
             DriverLicenseImage = user.DriverLicenseImage;
@@ -270,6 +272,92 @@ namespace MiotoCarRental.ViewModels
             RejectionReason = user.RejectionReason;
 
             return Page();
+        }
+    }
+
+    [IgnoreAntiforgeryToken]
+    public class ForgotPasswordViewModel : PageModel
+    {
+        private readonly MiotoDbContext? _context;
+        private readonly PasswordService? _passwordService;
+
+        public ForgotPasswordViewModel() { }
+
+        [ActivatorUtilitiesConstructor]
+        public ForgotPasswordViewModel(MiotoDbContext context, PasswordService? passwordService = null)
+        {
+            _context = context;
+            _passwordService = passwordService;
+        }
+
+        [BindProperty]
+        [Required(ErrorMessage = "Vui lòng nhập Email đã đăng ký")]
+        [EmailAddress(ErrorMessage = "Email không đúng định dạng")]
+        public string Email { get; set; } = string.Empty;
+
+        [BindProperty]
+        [Required(ErrorMessage = "Vui lòng nhập Số điện thoại đã đăng ký để xác minh")]
+        [RegularExpression(@"^0\d{9}$", ErrorMessage = "Số điện thoại gồm 10 chữ số bắt đầu bằng số 0")]
+        public string Phone { get; set; } = string.Empty;
+
+        [BindProperty]
+        [Required(ErrorMessage = "Vui lòng nhập Mật khẩu mới")]
+        [StringLength(100, MinimumLength = 6, ErrorMessage = "Mật khẩu mới tối thiểu 6 ký tự")]
+        [DataType(DataType.Password)]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [BindProperty]
+        [Required(ErrorMessage = "Vui lòng xác nhận Mật khẩu mới")]
+        [DataType(DataType.Password)]
+        [Compare("NewPassword", ErrorMessage = "Mật khẩu xác nhận không trùng khớp")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+
+        public IActionResult OnGet()
+        {
+            if (User?.Identity?.IsAuthenticated == true)
+            {
+                return Redirect("/Account/Profile");
+            }
+            return Page();
+        }
+
+        public async Task<IActionResult> OnPostAsync()
+        {
+            if (!ModelState.IsValid || _context == null)
+            {
+                return Page();
+            }
+
+            var cleanEmail = Email.Trim().ToLowerInvariant();
+            var cleanPhone = Phone.Trim();
+
+            var user = await _context.Users.FirstOrDefaultAsync(u =>
+                u.Email.ToLower() == cleanEmail && u.Phone == cleanPhone);
+
+            if (user == null)
+            {
+                ModelState.AddModelError(string.Empty, "Thông tin Email và Số điện thoại không khớp với bất kỳ tài khoản nào.");
+                return Page();
+            }
+
+            if (user.Role == UserRole.Admin)
+            {
+                ModelState.AddModelError(string.Empty, "Tài khoản Quản trị viên không được phép đặt lại mật khẩu công khai. Vui lòng liên hệ quản trị hệ thống.");
+                return Page();
+            }
+
+            user.PasswordHash = _passwordService != null
+                ? _passwordService.HashPassword(user, NewPassword)
+                : NewPassword;
+
+            await _context.SaveChangesAsync();
+
+            if (TempData != null)
+            {
+                TempData["SuccessMessage"] = "Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.";
+            }
+
+            return Redirect("/Account/Login");
         }
     }
 }

@@ -3,7 +3,13 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - EcoBike</title>
+    @{
+        var rawPageTitle = ViewData["Title"]?.ToString() ?? "Thuê xe máy điện tự lái";
+        var fullPageTitle = rawPageTitle.Contains("EcoBike", StringComparison.OrdinalIgnoreCase)
+            ? rawPageTitle
+            : $"{rawPageTitle} - EcoBike";
+    }
+    <title>@fullPageTitle</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -58,42 +64,42 @@
 
                     @if (currentRole == "Admin")
                     {
-                        <span class="hidden sm:inline-block px-2.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold">
+                        <span class="hidden 2xl:inline-block px-2.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold">
                             Quản trị hệ thống
                         </span>
                     }
                     else if (currentRole == "Host")
                     {
-                        <span class="hidden sm:inline-block px-2.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">
+                        <span class="hidden xl:inline-block px-2.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">
                             Kênh Chủ Xe
                         </span>
                     }
                 </div>
 
                 <!-- Main Menu theo từng Vai trò -->
-                <nav class="hidden lg:flex items-center gap-2.5 xl:gap-4 text-xs xl:text-sm font-medium text-gray-600">
+                <nav class="hidden lg:flex items-center gap-2 xl:gap-3.5 text-xs font-medium text-gray-600 min-w-0">
                     @if (currentRole == "Admin")
                     {
                         <a href="/Admin" class="text-gray-900 hover:text-emerald-600 font-semibold transition whitespace-nowrap">
-                            <i class="bi bi-speedometer2 mr-1 text-emerald-600"></i> Tổng quan sàn
+                            <i class="bi bi-speedometer2 mr-1 text-emerald-600"></i> Tổng quan
                         </a>
                         <a href="/Admin#kyc" class="hover:text-emerald-600 transition whitespace-nowrap">
                             <i class="bi bi-person-vcard mr-1"></i> Duyệt GPLX
                         </a>
                         <a href="/Admin#vehicles" class="hover:text-emerald-600 transition whitespace-nowrap">
-                            <i class="bi bi-bicycle mr-1"></i> Kiểm duyệt xe
+                            <i class="bi bi-bicycle mr-1"></i> Đội xe
                         </a>
                         <a href="/Admin#bookings" class="hover:text-emerald-600 transition whitespace-nowrap">
-                            <i class="bi bi-receipt mr-1"></i> Quản lý đơn thuê
+                            <i class="bi bi-receipt mr-1"></i> Đơn thuê
                         </a>
                         <a href="/Admin#users" class="hover:text-emerald-600 transition whitespace-nowrap">
-                            <i class="bi bi-people mr-1"></i> Phân quyền User
+                            <i class="bi bi-people mr-1"></i> Người dùng
                         </a>
                         <a href="/Admin#coupons" class="hover:text-emerald-600 transition whitespace-nowrap">
                             <i class="bi bi-ticket-perforated mr-1 text-amber-500"></i> Mã giảm giá
                         </a>
-                        <a href="/Vehicles" class="text-gray-500 hover:text-emerald-600 transition whitespace-nowrap border-l border-gray-200 pl-4">
-                            Xem trang thuê xe
+                        <a href="/Vehicles" class="text-gray-500 hover:text-emerald-600 transition whitespace-nowrap border-l border-gray-200 pl-3">
+                            Sàn thuê xe
                         </a>
                     }
                     else if (currentRole == "Host")
@@ -132,7 +138,7 @@
                     {
                         @if (currentRole == "Admin")
                         {
-                            <a href="/Host/Create" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition whitespace-nowrap shadow-sm">
+                            <a href="/Host/Create" class="hidden 2xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition whitespace-nowrap shadow-sm">
                                 <i class="bi bi-plus-lg"></i> Thêm xe mới
                             </a>
                         }

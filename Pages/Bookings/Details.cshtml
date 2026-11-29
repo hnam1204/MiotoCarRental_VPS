@@ -35,6 +35,13 @@
 
     decimal effectiveTotalAmount = effectiveRentalFee + Model.InsuranceFee + Model.DeliveryFee + Model.ExtraKmFee;
     decimal effectiveDepositAmount = Math.Round(effectiveTotalAmount * 0.3m, 0);
+
+    var currentUserIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    int.TryParse(currentUserIdStr, out int currentUserId);
+    bool isAdminViewer = User.IsInRole("Admin");
+    bool isHostOwner = v != null && v.HostId == currentUserId;
+    bool isRenterOwner = Model.RenterId == currentUserId;
+    bool canManageHandover = isAdminViewer || isHostOwner;
 }
 
 <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -223,7 +230,7 @@
             @if (!string.IsNullOrWhiteSpace(Model.CancellationReason))
             {
                 <div class="inline-block bg-white border border-red-200 rounded-2xl px-5 py-3 text-xs text-red-800 shadow-sm text-left">
-                    <span class="font-bold block text-red-900 mb-0.5"><i class="bi bi-chat-quote-fill mr-1"></i> Lý do từ chối từ chủ xe:</span>
+                    <span class="font-bold block text-red-900 mb-0.5"><i class="bi bi-chat-quote-fill mr-1"></i> Ghi chú / Lý do hủy đơn:</span>
                     <span>@Model.CancellationReason</span>
                 </div>
             }
@@ -345,6 +352,30 @@
                         <i class="bi bi-arrow-right group-hover:translate-x-1 transition-transform"></i>
                     </button>
                 </form>
+
+                @if (isRenterOwner || isAdminViewer)
+                {
+                    <!-- 3. Tùy chọn Hủy đơn đặt xe khi chưa đặt cọc -->
+                    <div class="pt-4 border-t border-gray-100 text-left">
+                        <details class="group bg-gray-50 rounded-2xl border border-gray-200 p-3.5">
+                            <summary class="cursor-pointer list-none flex items-center justify-between text-xs font-bold text-rose-600 hover:text-rose-700">
+                                <span class="flex items-center gap-1.5">
+                                    <i class="bi bi-x-octagon-fill"></i> Đổi kế hoạch? Hủy đơn đặt xe này
+                                </span>
+                                <i class="bi bi-chevron-down text-gray-400 group-open:rotate-180 transition-transform"></i>
+                            </summary>
+                            <form action="/Bookings/Cancel" method="post" onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn đặt xe #@Model.BookingCode?');" class="mt-3 pt-3 border-t border-gray-200 space-y-2.5">
+                                <input type="hidden" name="bookingId" value="@Model.Id" />
+                                <label class="block text-[11px] font-semibold text-gray-600">Lý do hủy đơn (tùy chọn):</label>
+                                <input type="text" name="reason" placeholder="VD: Thay đổi lịch trình cá nhân / Muốn đổi sang dòng xe khác..."
+                                       class="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-800 focus:outline-none focus:border-rose-500" />
+                                <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-1.5 shadow-xs">
+                                    <i class="bi bi-trash3-fill"></i> Xác nhận hủy đơn &amp; Giải phóng lịch xe
+                                </button>
+                            </form>
+                        </details>
+                    </div>
+                }
             </div>
         </div>
     }
@@ -389,69 +420,154 @@
             </div>
         </div>
 
-        <div class="mt-6 bg-white rounded-3xl p-6 sm:p-8 border border-blue-100 shadow-md">
-            <h3 class="text-xl font-black text-gray-900 mb-2 flex items-center gap-2">
-                <i class="bi bi-clipboard2-check-fill text-blue-600"></i> Bàn giao xe máy điện & Củ sạc (Check-in)
-            </h3>
-            <p class="text-xs text-gray-500 mb-6">Đồng kiểm tra số km đồng hồ điện tử, dung lượng pin LFP và bàn giao 02 nón bảo hiểm.</p>
+        @if (canManageHandover)
+        {
+            <div class="mt-6 bg-white rounded-3xl p-6 sm:p-8 border border-blue-100 shadow-md">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <h3 class="text-xl font-black text-gray-900 flex items-center gap-2">
+                        <i class="bi bi-clipboard2-check-fill text-blue-600"></i> Bàn giao xe máy điện &amp; Củ sạc (Check-in)
+                    </h3>
+                    <span class="bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold px-2.5 py-1 rounded-full">Dành cho Chủ xe / Admin</span>
+                </div>
+                <p class="text-xs text-gray-500 mb-6">Đồng kiểm tra số km đồng hồ điện tử, dung lượng pin LFP và bàn giao 02 nón bảo hiểm cho khách thuê.</p>
 
-            <form action="/Bookings/Checkin" method="post" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input type="hidden" name="id" value="@Model.Id" />
-                <div>
-                    <label class="block text-xs font-bold text-gray-700 mb-1">Số ODO lúc nhận xe (km)</label>
-                    <input type="number" name="odo" value="3200" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
+                <form action="/Bookings/Checkin" method="post" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Số ODO lúc nhận xe (km)</label>
+                        <input type="number" name="odo" value="3200" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Dung lượng Pin LFP (%)</label>
+                        <input type="number" name="fuelLevel" value="100" min="0" max="100" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
+                    </div>
+                    <div class="sm:col-span-2 pt-2">
+                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-2xl shadow-md transition">
+                            <i class="bi bi-key-fill mr-1"></i> Bàn giao xe máy điện &amp; Bắt đầu hành trình
+                        </button>
+                    </div>
+                </form>
+            </div>
+        }
+        else
+        {
+            <div class="mt-6 bg-blue-50/70 rounded-3xl p-6 sm:p-7 border border-blue-200 shadow-xs space-y-4">
+                <div class="flex items-start gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-xl shrink-0 shadow-sm">
+                        <i class="bi bi-geo-alt-fill"></i>
+                    </div>
+                    <div>
+                        <span class="text-[11px] font-bold text-blue-700 uppercase tracking-wider block">Hướng dẫn nhận xe dành cho Khách thuê</span>
+                        <h3 class="text-lg font-black text-gray-900">Xe đã được giữ chỗ — Chờ Chủ xe bàn giao (Check-in)</h3>
+                        <p class="text-xs text-gray-600 mt-1">
+                            Vui lòng đến điểm hẹn đúng giờ mang theo <strong>CCCD gắn chip bản gốc</strong>. Chủ xe sẽ cùng bạn đồng kiểm ODO, mức pin và bấm kích hoạt bàn giao xe trên hệ thống.
+                        </p>
+                    </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-gray-700 mb-1">Dung lượng Pin LFP (%)</label>
-                    <input type="number" name="fuelLevel" value="100" min="0" max="100" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div class="bg-white p-3.5 rounded-2xl border border-blue-100">
+                        <span class="text-gray-400 block text-[11px]">Điểm hẹn nhận xe</span>
+                        <strong class="text-gray-900">@(v != null ? $"{v.Address}, {v.City}" : "Theo hợp đồng")</strong>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-2xl border border-blue-100">
+                        <span class="text-gray-400 block text-[11px]">Thời gian nhận xe</span>
+                        <strong class="text-gray-900">@Model.StartTime.ToString("dd/MM/yyyy HH:mm")</strong>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-2xl border border-blue-100">
+                        <span class="text-gray-400 block text-[11px]">Phụ kiện bàn giao</span>
+                        <strong class="text-emerald-700">02 Nón BH + Củ sạc theo xe</strong>
+                    </div>
                 </div>
-                <div class="sm:col-span-2 pt-2">
-                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-2xl shadow-md transition">
-                        <i class="bi bi-key-fill mr-1"></i> Bàn giao xe máy điện & Bắt đầu hành trình
-                    </button>
-                </div>
-            </form>
-        </div>
+            </div>
+        }
     }
 
     @if (Model.Status == BookingStatus.InProgress)
     {
-        <div class="mt-8 bg-white rounded-3xl p-6 sm:p-8 border border-amber-100 shadow-md">
-            <h3 class="text-xl font-black text-gray-900 mb-2 flex items-center gap-2">
-                <i class="bi bi-flag-fill text-amber-600"></i> Nghiệm thu trả xe máy điện (Check-out)
-            </h3>
-            <p class="text-xs text-gray-500 mb-6">
-                ODO lúc nhận: <strong>@Model.CheckinOdo km</strong>. Định mức cho phép: <strong>@((v?.LimitKmPerDay ?? 100) * Model.TotalDays) km</strong>.
-            </p>
+        @if (canManageHandover)
+        {
+            <div class="mt-8 bg-white rounded-3xl p-6 sm:p-8 border border-amber-100 shadow-md">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <h3 class="text-xl font-black text-gray-900 flex items-center gap-2">
+                        <i class="bi bi-flag-fill text-amber-600"></i> Nghiệm thu trả xe máy điện (Check-out)
+                    </h3>
+                    <span class="bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold px-2.5 py-1 rounded-full">Dành cho Chủ xe / Admin</span>
+                </div>
+                <p class="text-xs text-gray-500 mb-6">
+                    ODO lúc nhận: <strong>@Model.CheckinOdo km</strong>. Định mức cho phép: <strong>@((v?.LimitKmPerDay ?? 100) * Model.TotalDays) km</strong>.
+                </p>
 
-            <form action="/Bookings/Checkout" method="post" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input type="hidden" name="id" value="@Model.Id" />
-                <div>
-                    <label class="block text-xs font-bold text-gray-700 mb-1">Số ODO lúc trả xe (km)</label>
-                    <input type="number" name="odo" value="@((Model.CheckinOdo ?? 3200) + 120)" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
+                <form action="/Bookings/Checkout" method="post" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Số ODO lúc trả xe (km)</label>
+                        <input type="number" name="odo" value="@((Model.CheckinOdo ?? 3200) + 120)" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Dung lượng Pin lúc trả (%)</label>
+                        <input type="number" name="fuelLevel" value="45" min="0" max="100" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
+                    </div>
+                    <div class="sm:col-span-2 pt-2">
+                        <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3.5 rounded-2xl shadow-md transition">
+                            <i class="bi bi-check-circle mr-1"></i> Hoàn tất trả xe &amp; Hoàn trả thế chấp
+                        </button>
+                    </div>
+                </form>
+            </div>
+        }
+        else
+        {
+            var estRemaining70 = Math.Max(0, effectiveTotalAmount - Model.DepositAmount);
+            <div class="mt-8 bg-gradient-to-br from-blue-50 via-white to-emerald-50/40 rounded-3xl p-6 sm:p-8 border border-blue-200 shadow-sm space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-2xl shadow-sm">
+                            <i class="bi bi-lightning-charge-fill"></i>
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold text-blue-700 uppercase tracking-wider block">Trạng thái vận hành thời gian thực</span>
+                            <h3 class="text-xl font-black text-gray-900">Chúc bạn thượng lộ bình an!</h3>
+                        </div>
+                    </div>
+                    <a href="/Home/Stations" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition">
+                        <i class="bi bi-ev-station-fill"></i> Tìm trạm sạc / đổi pin gần nhất
+                    </a>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-gray-700 mb-1">Dung lượng Pin lúc trả (%)</label>
-                    <input type="number" name="fuelLevel" value="45" min="0" max="100" class="w-full bg-gray-50 border border-gray-200 rounded-2xl p-3 text-xs font-bold" required />
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
+                        <span class="text-gray-400 block text-[11px]">ODO lúc nhận xe</span>
+                        <strong class="text-gray-900 font-mono text-sm">@((Model.CheckinOdo ?? 0).ToString("N0")) km</strong>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
+                        <span class="text-gray-400 block text-[11px]">Pin lúc bàn giao</span>
+                        <strong class="text-emerald-700 font-mono text-sm">@(Model.CheckinBatteryPercent ?? 100)%</strong>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
+                        <span class="text-gray-400 block text-[11px]">Hạn mức quãng đường</span>
+                        <strong class="text-gray-900 font-mono text-sm">@(((v?.LimitKmPerDay ?? 100) * Model.TotalDays).ToString("N0")) km</strong>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
+                        <span class="text-gray-400 block text-[11px]">70% dự kiến khi trả xe</span>
+                        <strong class="text-amber-700 font-mono text-sm">@estRemaining70.ToString("N0") đ</strong>
+                    </div>
                 </div>
-                <div class="sm:col-span-2 pt-2">
-                    <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3.5 rounded-2xl shadow-md transition">
-                        <i class="bi bi-check-circle mr-1"></i> Hoàn tất trả xe & Hoàn trả thế chấp
-                    </button>
-                </div>
-            </form>
-        </div>
+
+                <p class="text-xs text-gray-600 bg-white/80 border border-blue-100 rounded-xl p-3">
+                    <i class="bi bi-info-circle-fill text-blue-600 mr-1"></i>
+                    Khi kết thúc hành trình và trả lại phương tiện, Chủ xe sẽ ghi nhận chỉ số ODO cuối cùng để hoàn tất hợp đồng và hoàn trả giấy tờ thế chấp cho bạn.
+                </p>
+            </div>
+        }
     }
 
     @if (Model.Status == BookingStatus.Completed)
     {
         var finalGross = Model.TotalAmount + Model.ExtraKmFee + Model.ExtraOtherFee;
-        var remainingDue = Math.Max(0, finalGross - Model.DepositAmount);
+        var settledAtReturn = Math.Max(0, finalGross - Model.DepositAmount);
         var drivenKm = (Model.CheckoutOdo ?? 0) - (Model.CheckinOdo ?? 0);
         var allowedKm = (v?.LimitKmPerDay ?? 100) * Model.TotalDays;
         var extraKm = Math.Max(0, drivenKm - allowedKm);
-        var settleChannels = Sepay.GetAvailableChannels(remainingDue, $"TT-{Model.BookingCode}");
-        var defaultSettle = settleChannels.FirstOrDefault() ?? new MiotoCarRental.Services.PaymentChannelInfo();
 
         <div class="mt-8 bg-white rounded-3xl p-6 sm:p-8 border-2 border-emerald-500/30 shadow-xl space-y-6">
             <!-- Header Bảng Quyết Toán -->
@@ -463,7 +579,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Hóa đơn tất toán chuyến đi</span>
-                            <span class="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5 rounded-md">ĐÃ HOÀN TẤT</span>
+                            <span class="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5 rounded-md">ĐÃ TẤT TOÁN 100%</span>
                         </div>
                         <h3 class="text-xl font-black text-gray-900 mt-0.5">Quyết toán Hợp đồng #@Model.BookingCode</h3>
                     </div>
@@ -534,7 +650,7 @@
             <!-- 2. BẢNG BÓC TÁCH TÀI CHÍNH TẤT TOÁN -->
             <div class="space-y-2.5 text-xs">
                 <h4 class="font-bold text-gray-900 text-sm mb-2 flex items-center gap-1.5">
-                    <i class="bi bi-cash-stack text-emerald-600"></i> Chi tiết các khoản quyết toán
+                    <i class="bi bi-cash-stack text-emerald-600"></i> Chi tiết biên lai thanh toán
                 </h4>
 
                 <div class="flex justify-between text-gray-600">
@@ -570,83 +686,32 @@
 
                 <div class="flex justify-between text-xs font-semibold text-emerald-700 bg-emerald-50 p-3 rounded-xl border border-emerald-200">
                     <span class="flex items-center gap-1.5">
-                        <i class="bi bi-check-circle-fill text-emerald-600"></i> Đã thanh toán đặt cọc 30% giữ xe trước đó (qua @(Model.PaymentMethod ?? "VNPAY")):
+                        <i class="bi bi-check-circle-fill text-emerald-600"></i> Đợt 1 — Đã đặt cọc 30% giữ xe (qua @(Model.PaymentMethod ?? "VNPAY")):
                     </span>
                     <span class="font-bold">- @Model.DepositAmount.ToString("N0") đ</span>
                 </div>
 
-                <!-- DÒNG QUYẾT TOÁN 70% CÒN LẠI -->
+                <div class="flex justify-between text-xs font-semibold text-emerald-700 bg-emerald-50 p-3 rounded-xl border border-emerald-200">
+                    <span class="flex items-center gap-1.5">
+                        <i class="bi bi-check-circle-fill text-emerald-600"></i> Đợt 2 — Đã tất toán 70% &amp; phụ phí khi trả xe:
+                    </span>
+                    <span class="font-bold">- @settledAtReturn.ToString("N0") đ</span>
+                </div>
+
+                <!-- DÒNG XÁC NHẬN ĐÃ TẤT TOÁN ĐỦ 100% (DƯ NỢ = 0Đ) -->
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-2xl shadow-md mt-2">
                     <div>
-                        <span class="text-[11px] text-emerald-100 uppercase font-semibold tracking-wider block">Số tiền còn lại cần thanh toán khi trả xe</span>
-                        <h4 class="text-base sm:text-lg font-black text-white">70% Tiền thuê + Phụ phí phát sinh</h4>
+                        <span class="text-[11px] text-emerald-100 uppercase font-semibold tracking-wider block">Trạng thái công nợ hợp đồng</span>
+                        <h4 class="text-base sm:text-lg font-black text-white flex items-center gap-1.5">
+                            <i class="bi bi-patch-check-fill text-amber-300"></i> Đã tất toán đầy đủ 100% giá trị chuyến đi
+                        </h4>
                     </div>
                     <div class="text-right sm:text-right">
-                        <span class="text-2xl sm:text-3xl font-black text-amber-300">@remainingDue.ToString("N0") đ</span>
+                        <span class="text-[11px] text-emerald-100 block">Dư nợ còn lại</span>
+                        <span class="text-2xl sm:text-3xl font-black text-white">0 đ</span>
                     </div>
                 </div>
             </div>
-
-            <!-- 3. MÃ VIETQR QUYẾT TOÁN 70% CÒN LẠI -->
-            @if (remainingDue > 0)
-            {
-                <div class="p-5 bg-gradient-to-b from-gray-50 to-white rounded-3xl border-2 border-emerald-500/30 text-center space-y-4">
-                    <div class="inline-flex items-center gap-2 px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold">
-                        <i class="bi bi-qr-code-scan text-emerald-600"></i> Quét mã VietQR thanh toán @remainingDue.ToString("N0") đ khi giao xe
-                    </div>
-
-                    <!-- Thanh chọn kênh thanh toán -->
-                    <div class="max-w-md mx-auto flex items-center justify-center gap-2 p-1.5 bg-gray-100 rounded-2xl">
-                        @for (int i = 0; i < settleChannels.Count; i++)
-                        {
-                            var ch = settleChannels[i];
-                            <button type="button" onclick="selectSettleChannel(@i)" id="settle-tab-btn-@i"
-                                    class="settle-tab-btn flex-1 py-2 px-2.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 @(i == 0 ? "bg-white text-emerald-700 shadow-sm" : "text-gray-600 hover:text-gray-900")">
-                                <i class="@ch.IconClass"></i>
-                                <span class="truncate">@ch.Name.Split('(')[0].Trim()</span>
-                            </button>
-                        }
-                    </div>
-
-                    <div class="relative inline-block bg-white p-3 rounded-2xl border border-gray-200 shadow-sm">
-                        <img id="settleQrImg" src="@defaultSettle.QrUrl"
-                             alt="VietQR Tất toán" class="w-44 h-44 mx-auto rounded-xl object-contain" />
-                    </div>
-
-                    <div class="max-w-md mx-auto bg-gray-50 p-3.5 rounded-2xl border border-gray-200 text-left space-y-2 text-xs">
-                        <div class="flex items-center justify-between">
-                            <span class="text-gray-500">Ngân hàng thụ hưởng:</span>
-                            <strong id="settleBankName" class="text-gray-900 font-bold">@defaultSettle.Name</strong>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-gray-500">Số tài khoản:</span>
-                            <div class="flex items-center gap-1.5 font-mono font-bold text-gray-900">
-                                <span id="settleAccNumber">@defaultSettle.AccountNumber</span>
-                                <button type="button" id="copySettleStkBtn" onclick="copySettleStk()" class="text-[10px] text-blue-600 hover:text-blue-800 bg-blue-50 px-1.5 py-0.5 rounded">
-                                    <i class="bi bi-copy"></i>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-gray-500">Người thụ hưởng:</span>
-                            <strong id="settleAccName" class="text-gray-900 font-bold uppercase">@defaultSettle.AccountName</strong>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-gray-500">Số tiền quyết toán:</span>
-                            <strong class="text-emerald-700 font-black text-sm">@remainingDue.ToString("N0") đ</strong>
-                        </div>
-                        <div class="flex items-center justify-between pt-1 border-t border-gray-200">
-                            <span class="text-gray-500">Nội dung CK:</span>
-                            <div class="flex items-center gap-1.5 font-mono font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded">
-                                <span>TT-@Model.BookingCode</span>
-                                <button type="button" id="copySettleContentBtn" onclick="copyText('TT-@Model.BookingCode', 'copySettleContentBtn')" class="text-[10px] text-emerald-700 hover:text-emerald-900">
-                                    <i class="bi bi-copy"></i>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            }
 
             <!-- 4. XÁC NHẬN HOÀN TRẢ THẾ CHẤP -->
             <div class="p-4 bg-blue-50/70 border border-blue-200 rounded-2xl flex items-center justify-between text-xs">

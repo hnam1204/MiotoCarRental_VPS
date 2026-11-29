@@ -875,6 +875,106 @@ public sealed class SecurityAndBookingTests : IDisposable
         Assert.NotNull(expiredReason);
     }
 
+    [Fact]
+    public async Task ForgotPassword_ResetsUserPassword_WhenEmailAndPhoneMatch_AndBlocksAdmin()
+    {
+        var renter = new User
+        {
+            FullName = "Renter Reset",
+            Email = "resetrenter@test.vn",
+            Phone = "0912345678",
+            PasswordHash = _passwords.HashPassword(new User(), "oldpass123"),
+            Role = UserRole.Renter
+        };
+        var admin = new User
+        {
+            FullName = "Admin Protected",
+            Email = "adminprotect@test.vn",
+            Phone = "0987654321",
+            PasswordHash = _passwords.HashPassword(new User(), "adminsecret"),
+            Role = UserRole.Admin
+        };
+        _db.Users.AddRange(renter, admin);
+        await _db.SaveChangesAsync();
+
+        // 1. Sai số điện thoại -> Từ chối
+        var wrongPhoneModel = new ForgotPasswordViewModel(_db, _passwords)
+        {
+            Email = "resetrenter@test.vn",
+            Phone = "0900000000",
+            NewPassword = "newpassword99",
+            ConfirmPassword = "newpassword99"
+        };
+        Assert.IsType<PageResult>(await wrongPhoneModel.OnPostAsync());
+
+        // 2. Tài khoản Admin -> Không cho đặt lại công khai
+        var adminResetModel = new ForgotPasswordViewModel(_db, _passwords)
+        {
+            Email = "adminprotect@test.vn",
+            Phone = "0987654321",
+            NewPassword = "hackedpassword",
+            ConfirmPassword = "hackedpassword"
+        };
+        Assert.IsType<PageResult>(await adminResetModel.OnPostAsync());
+
+        // 3. Khách thuê khớp cả Email + SĐT -> Đặt lại mật khẩu mới thành công
+        var validResetModel = new ForgotPasswordViewModel(_db, _passwords)
+        {
+            Email = "resetrenter@test.vn",
+            Phone = "0912345678",
+            NewPassword = "newpassword99",
+            ConfirmPassword = "newpassword99"
+        };
+        var redirect = Assert.IsType<RedirectResult>(await validResetModel.OnPostAsync());
+        Assert.Equal("/Account/Login", redirect.Url);
+
+        var updatedRenter = await _db.Users.FindAsync(renter.Id);
+        Assert.NotNull(updatedRenter);
+        Assert.Equal(PasswordVerificationResult.Success, _passwords.VerifyAndUpgrade(updatedRenter!, "newpassword99"));
+    }
+
+    [Fact]
+    public async Task FileUploadHelper_ValidatesExtensionAndSavesImageCleanly()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), "ecobike_upload_test_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            // 1. Chặn file .exe giả mạo
+            using var badStream = new MemoryStream(new byte[] { 1, 2, 3, 4 });
+            var badFile = new FormFile(badStream, 0, badStream.Length, "file", "malware.exe");
+            var badResult = await MiotoCarRental.Helpers.FileUploadHelper.SaveImageAsync(badFile, "licenses", tempRoot);
+            Assert.False(badResult.Success);
+
+            // 2. Chấp nhận file ảnh .png hợp lệ
+            using var pngStream = new MemoryStream(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+            var pngFile = new FormFile(pngStream, 0, pngStream.Length, "licenseFile", "gplx_a1.png");
+            var goodResult = await MiotoCarRental.Helpers.FileUploadHelper.SaveImageAsync(pngFile, "licenses", tempRoot);
+            Assert.True(goodResult.Success);
+            Assert.StartsWith("/uploads/licenses/", goodResult.RelativeUrl);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    [Fact]
+    public async Task VehicleSearch_PreservesFleetTotalCount_WhenFiltered()
+    {
+        using var conn = new SqliteConnection("Data Source=:memory:");
+        conn.Open();
+        var options = new DbContextOptionsBuilder<MiotoDbContext>().UseSqlite(conn).Options;
+        using var testDb = new MiotoDbContext(options);
+        testDb.Database.EnsureCreated();
+        DbInitializer.Initialize(testDb);
+
+        var search = new VehicleSearchViewModel(testDb) { Keyword = "hoc sinh" };
+        await search.OnGetAsync();
+
+        Assert.Equal(4, search.TotalCount);
+        Assert.Equal(12, search.FleetTotalCount);
+    }
+
     public void Dispose()
     {
         _db.Dispose();
