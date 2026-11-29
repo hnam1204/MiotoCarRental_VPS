@@ -86,9 +86,12 @@ namespace MiotoCarRental.Endpoints
                 var query = db.Vehicles.Where(v => v.Status == VehicleStatus.Active).AsQueryable();
                 if (category.HasValue) query = query.Where(v => v.Category == category.Value);
                 if (requiresLicense.HasValue) query = query.Where(v => v.RequiresLicenseA1 == requiresLicense.Value);
-                if (maxPrice.HasValue && maxPrice.Value > 0) query = query.Where(v => v.PricePerDay <= maxPrice.Value);
 
                 var vehicles = await query.ToListAsync();
+                if (maxPrice.HasValue && maxPrice.Value > 0)
+                {
+                    vehicles = vehicles.Where(v => v.PricePerDay <= maxPrice.Value).ToList();
+                }
                 if (!string.IsNullOrWhiteSpace(city))
                 {
                     vehicles = vehicles.Where(v => VietnameseSearchHelper.MatchesText(v.City, city) || VietnameseSearchHelper.MatchesText(v.Address, city)).ToList();
@@ -1248,23 +1251,43 @@ namespace MiotoCarRental.Endpoints
 
             app.MapPost("/Admin/DeleteVehicle", [Authorize(Roles = "Admin")] async (HttpContext http, MiotoDbContext db, [FromForm] int vehicleId) =>
             {
-                var vehicle = await db.Vehicles.Include(v => v.Bookings).FirstOrDefaultAsync(v => v.Id == vehicleId);
+                var vehicle = await db.Vehicles
+                    .Include(v => v.Bookings)
+                        .ThenInclude(b => b.Reviews)
+                    .Include(v => v.Images)
+                    .FirstOrDefaultAsync(v => v.Id == vehicleId);
+
                 if (vehicle != null)
                 {
                     if (vehicle.Bookings.Any(b => b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress))
                     {
                         SetTempMessage(http, "ErrorMessage", $"Không thể xóa xe {vehicle.Model} vì đang có chuyến thuê diễn ra!");
-                        return Results.Redirect("/Admin");
+                        return Results.Redirect("/Admin#vehicles");
+                    }
+
+                    if (vehicle.Bookings.Any(b => b.Status == BookingStatus.Completed))
+                    {
+                        vehicle.Status = VehicleStatus.Inactive;
+                        await db.SaveChangesAsync();
+                        SetTempMessage(http, "SuccessMessage", $"Xe {vehicle.Model} đã có lịch sử biên lai hoàn tất nên được chuyển sang Đã tạm khóa để bảo toàn đối soát kế toán.");
+                        return Results.Redirect("/Admin#vehicles");
+                    }
+
+                    foreach (var oldBooking in vehicle.Bookings.ToList())
+                    {
+                        if (oldBooking.Reviews.Any()) db.Reviews.RemoveRange(oldBooking.Reviews);
+                        db.Bookings.Remove(oldBooking);
                     }
 
                     var blocks = await db.CalendarBlockeds.Where(c => c.VehicleId == vehicleId).ToListAsync();
                     if (blocks.Any()) db.CalendarBlockeds.RemoveRange(blocks);
+                    if (vehicle.Images.Any()) db.VehicleImages.RemoveRange(vehicle.Images);
 
                     db.Vehicles.Remove(vehicle);
                     await db.SaveChangesAsync();
                     SetTempMessage(http, "SuccessMessage", $"Đã xóa thành công phương tiện {vehicle.Model} khỏi hệ thống.");
                 }
-                return Results.Redirect("/Admin");
+                return Results.Redirect("/Admin#vehicles");
             }).DisableAntiforgery();
 
             app.MapPost("/Admin/UpdateVehiclePrice", [Authorize(Roles = "Admin")] async (HttpContext http, MiotoDbContext db, [FromForm] int vehicleId, [FromForm] decimal pricePerDay) =>
@@ -1290,20 +1313,47 @@ namespace MiotoCarRental.Endpoints
                     return Results.Redirect("/Admin");
                 }
 
-                var user = await db.Users.Include(u => u.OwnedVehicles).Include(u => u.Bookings).FirstOrDefaultAsync(u => u.Id == userId);
+                var user = await db.Users
+                    .Include(u => u.OwnedVehicles)
+                    .Include(u => u.Bookings)
+                        .ThenInclude(b => b.Reviews)
+                    .FirstOrDefaultAsync(u => u.Id == userId);
+
                 if (user != null)
                 {
                     if (user.Bookings.Any(b => b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress))
                     {
                         SetTempMessage(http, "ErrorMessage", $"Không thể xóa người dùng {user.FullName} vì đang có đơn thuê xe hoạt động!");
-                        return Results.Redirect("/Admin");
+                        return Results.Redirect("/Admin#users");
+                    }
+
+                    if (user.OwnedVehicles.Any())
+                    {
+                        SetTempMessage(http, "ErrorMessage", $"Tài khoản {user.FullName} đang sở hữu {user.OwnedVehicles.Count} xe trên sàn. Vui lòng xóa hoặc chuyển quyền sở hữu xe trước.");
+                        return Results.Redirect("/Admin#users");
+                    }
+
+                    if (user.Bookings.Any(b => b.Status == BookingStatus.Completed))
+                    {
+                        SetTempMessage(http, "ErrorMessage", $"Tài khoản {user.FullName} đã có biên lai chuyến đi hoàn tất cần lưu trữ đối soát kế toán, không thể xóa vĩnh viễn.");
+                        return Results.Redirect("/Admin#users");
+                    }
+
+                    var userReviews = await db.Reviews.Where(r => r.ReviewerId == userId).ToListAsync();
+                    if (userReviews.Any()) db.Reviews.RemoveRange(userReviews);
+
+                    foreach (var b in user.Bookings.ToList())
+                    {
+                        var bBlocks = await db.CalendarBlockeds.Where(c => c.BookingId == b.Id).ToListAsync();
+                        if (bBlocks.Any()) db.CalendarBlockeds.RemoveRange(bBlocks);
+                        db.Bookings.Remove(b);
                     }
 
                     db.Users.Remove(user);
                     await db.SaveChangesAsync();
                     SetTempMessage(http, "SuccessMessage", $"Đã xóa tài khoản {user.FullName} ({user.Email}) thành công.");
                 }
-                return Results.Redirect("/Admin");
+                return Results.Redirect("/Admin#users");
             }).DisableAntiforgery();
 
             app.MapPost("/Admin/ToggleVehicleStatus", [Authorize(Roles = "Admin")] async (HttpContext http, MiotoDbContext db, [FromForm] int vehicleId) =>

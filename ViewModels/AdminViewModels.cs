@@ -45,9 +45,11 @@ namespace MiotoCarRental.ViewModels
             ActiveVehicles = await _context.Vehicles.CountAsync(v => v.Status == VehicleStatus.Active);
             TotalBookings = await _context.Bookings.CountAsync();
             CompletedBookings = await _context.Bookings.CountAsync(b => b.Status == BookingStatus.Completed);
-            TotalRevenue = await _context.Bookings
+            var revenueAmounts = await _context.Bookings
                 .Where(b => b.Status == BookingStatus.Completed || b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress)
-                .SumAsync(b => (decimal?)b.TotalAmount) ?? 0;
+                .Select(b => b.TotalAmount)
+                .ToListAsync();
+            TotalRevenue = revenueAmounts.Sum();
             PendingLicenseCount = await _context.Users.CountAsync(u => u.DriverLicenseStatus == DriverLicenseStatus.Pending || u.DriverLicenseStatus == DriverLicenseStatus.Unverified);
             TotalUsers = await _context.Users.CountAsync();
             PendingLicenseUsers = await _context.Users

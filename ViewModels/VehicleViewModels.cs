@@ -77,9 +77,6 @@ namespace MiotoCarRental.ViewModels
             if (MinBatteryRangeKm.HasValue && MinBatteryRangeKm.Value > 0)
                 query = query.Where(v => v.BatteryRangeKm >= MinBatteryRangeKm.Value);
 
-            if (MaxPrice.HasValue && MaxPrice.Value > 0)
-                query = query.Where(v => v.PricePerDay <= MaxPrice.Value);
-
             if (InstantBookingOnly == true)
                 query = query.Where(v => v.InstantBooking);
 
@@ -97,6 +94,14 @@ namespace MiotoCarRental.ViewModels
             }
 
             var vehiclesList = await query.ToListAsync();
+
+            // Lọc MaxPrice trên bộ nhớ sau ToListAsync để tránh lỗi SQLite decimal comparison
+            if (MaxPrice.HasValue && MaxPrice.Value > 0)
+            {
+                vehiclesList = vehiclesList
+                    .Where(v => v.PricePerDay <= MaxPrice.Value)
+                    .ToList();
+            }
 
             if (!string.IsNullOrWhiteSpace(City))
             {

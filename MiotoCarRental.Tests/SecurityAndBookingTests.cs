@@ -1157,6 +1157,23 @@ public sealed class SecurityAndBookingTests : IDisposable
         Assert.Equal("0815740325", channels[1].AccountNumber);
     }
 
+    [Fact]
+    public async Task VehicleSearch_FiltersByMaxPrice_WithoutSqliteDecimalError()
+    {
+        using var conn = new SqliteConnection("Data Source=:memory:");
+        conn.Open();
+        var options = new DbContextOptionsBuilder<MiotoDbContext>().UseSqlite(conn).Options;
+        using var testDb = new MiotoDbContext(options);
+        testDb.Database.EnsureCreated();
+        DbInitializer.Initialize(testDb);
+
+        var search = new VehicleSearchViewModel(testDb) { MaxPrice = 90000m };
+        await search.OnGetAsync();
+
+        Assert.NotEmpty(search.Results);
+        Assert.All(search.Results, v => Assert.True(v.PricePerDay <= 90000m));
+    }
+
     public void Dispose()
     {
         _db.Dispose();
