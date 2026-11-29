@@ -27,6 +27,9 @@
         if (Model.MinBatteryRangeKm.HasValue) queryParams.Add($"MinBatteryRangeKm={Model.MinBatteryRangeKm.Value}");
         if (Model.MaxPrice.HasValue) queryParams.Add($"MaxPrice={Model.MaxPrice.Value}");
         if (Model.InstantBookingOnly == true) queryParams.Add("InstantBookingOnly=true");
+        if (Model.StartDate.HasValue) queryParams.Add($"StartDate={Model.StartDate.Value:yyyy-MM-dd}");
+        if (Model.EndDate.HasValue) queryParams.Add($"EndDate={Model.EndDate.Value:yyyy-MM-dd}");
+        if (!string.IsNullOrWhiteSpace(Model.SortBy)) queryParams.Add($"SortBy={Uri.EscapeDataString(Model.SortBy)}");
 
         return queryParams.Count > 0 ? $"/Vehicles?{string.Join("&", queryParams)}" : "/Vehicles";
     }
@@ -41,8 +44,19 @@
         if (Model.MinBatteryRangeKm.HasValue) queryParams.Add($"MinBatteryRangeKm={Model.MinBatteryRangeKm.Value}");
         if (Model.MaxPrice.HasValue) queryParams.Add($"MaxPrice={Model.MaxPrice.Value}");
         if (Model.InstantBookingOnly == true) queryParams.Add("InstantBookingOnly=true");
+        if (Model.StartDate.HasValue) queryParams.Add($"StartDate={Model.StartDate.Value:yyyy-MM-dd}");
+        if (Model.EndDate.HasValue) queryParams.Add($"EndDate={Model.EndDate.Value:yyyy-MM-dd}");
+        if (!string.IsNullOrWhiteSpace(Model.SortBy)) queryParams.Add($"SortBy={Uri.EscapeDataString(Model.SortBy)}");
 
         return queryParams.Count > 0 ? $"/Vehicles?{string.Join("&", queryParams)}" : "/Vehicles";
+    }
+
+    string BuildDetailUrl(int vehicleId)
+    {
+        var queryParams = new List<string>();
+        if (Model.StartDate.HasValue) queryParams.Add($"startDate={Model.StartDate.Value:yyyy-MM-dd}");
+        if (Model.EndDate.HasValue) queryParams.Add($"endDate={Model.EndDate.Value:yyyy-MM-dd}");
+        return queryParams.Count > 0 ? $"/Vehicles/Details/{vehicleId}?{string.Join("&", queryParams)}" : $"/Vehicles/Details/{vehicleId}";
     }
 }
 
@@ -94,6 +108,18 @@
             @if (Model.InstantBookingOnly == true)
             {
                 <input type="hidden" name="InstantBookingOnly" value="true" />
+            }
+            @if (Model.StartDate.HasValue)
+            {
+                <input type="hidden" name="StartDate" value="@Model.StartDate.Value.ToString("yyyy-MM-dd")" />
+            }
+            @if (Model.EndDate.HasValue)
+            {
+                <input type="hidden" name="EndDate" value="@Model.EndDate.Value.ToString("yyyy-MM-dd")" />
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.SortBy))
+            {
+                <input type="hidden" name="SortBy" value="@Model.SortBy" />
             }
 
             <div class="relative flex-1">
@@ -199,6 +225,23 @@
                     {
                         <input type="hidden" name="Keyword" value="@Model.Keyword" />
                     }
+                    @if (!string.IsNullOrWhiteSpace(Model.SortBy))
+                    {
+                        <input type="hidden" name="SortBy" value="@Model.SortBy" />
+                    }
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-600 mb-1">Ngày nhận</label>
+                            <input type="date" name="StartDate" value="@(Model.StartDate?.ToString("yyyy-MM-dd") ?? "")"
+                                   class="w-full bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-2 text-[11px] font-semibold text-gray-800" />
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-600 mb-1">Ngày trả</label>
+                            <input type="date" name="EndDate" value="@(Model.EndDate?.ToString("yyyy-MM-dd") ?? "")"
+                                   class="w-full bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-2 text-[11px] font-semibold text-gray-800" />
+                        </div>
+                    </div>
                     <div>
                         <label class="block text-xs font-semibold text-gray-600 mb-1.5">Phân khúc xe</label>
                         <select name="Category" id="sidebarCategorySelect" onchange="onSidebarCategoryChange(this)" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800">
@@ -281,7 +324,38 @@
         </div>
 
         <div class="lg:col-span-3 space-y-4">
-            @if (!string.IsNullOrWhiteSpace(Model.Keyword) || Model.Category.HasValue || !string.IsNullOrWhiteSpace(Model.City) || !string.IsNullOrWhiteSpace(Model.Brand) || Model.RequiresLicenseA1.HasValue || Model.MinBatteryRangeKm.HasValue || Model.MaxPrice.HasValue)
+            <!-- Thanh Sắp xếp (Sort) & Lọc Xe Yêu thích -->
+            <div class="bg-white border border-gray-200 rounded-2xl p-3 sm:px-4 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
+                <div class="flex items-center gap-2">
+                    <button type="button" id="wishlistFilterBtn" onclick="toggleWishlistFilter()"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 bg-gray-50 hover:border-rose-300 hover:text-rose-600 font-bold text-gray-700 transition">
+                        <i class="bi bi-heart-fill text-rose-500"></i>
+                        <span>Xe yêu thích</span>
+                        <span id="wishlistCountBadge" class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px]">0</span>
+                    </button>
+                    @if (Model.StartDate.HasValue && Model.EndDate.HasValue)
+                    {
+                        <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-xl font-bold">
+                            <i class="bi bi-calendar2-check"></i> Lịch trống: @Model.StartDate.Value.ToString("dd/MM") &rarr; @Model.EndDate.Value.ToString("dd/MM/yyyy")
+                        </span>
+                    }
+                </div>
+
+                <div class="flex items-center gap-2 ml-auto">
+                    <label for="sortVehicleSelect" class="text-gray-500 font-semibold whitespace-nowrap">
+                        <i class="bi bi-sort-down text-emerald-600"></i> Sắp xếp:
+                    </label>
+                    <select id="sortVehicleSelect" onchange="applySortBy(this.value)"
+                            class="bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-600">
+                        <option value="price_asc" selected="@(string.IsNullOrEmpty(Model.SortBy) || Model.SortBy == "price_asc")">Giá thuê: Thấp đến Cao</option>
+                        <option value="price_desc" selected="@(Model.SortBy == "price_desc")">Giá thuê: Cao đến Thấp</option>
+                        <option value="range_desc" selected="@(Model.SortBy == "range_desc")">Quãng đường Pin xa nhất</option>
+                        <option value="newest" selected="@(Model.SortBy == "newest")">Đời xe mới nhất</option>
+                    </select>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.Keyword) || Model.Category.HasValue || !string.IsNullOrWhiteSpace(Model.City) || !string.IsNullOrWhiteSpace(Model.Brand) || Model.RequiresLicenseA1.HasValue || Model.MinBatteryRangeKm.HasValue || Model.MaxPrice.HasValue || (Model.StartDate.HasValue && Model.EndDate.HasValue))
             {
                 <div class="bg-white border border-gray-200 rounded-2xl p-3 sm:px-4 sm:py-3 shadow-xs flex flex-wrap items-center justify-between gap-2.5 text-xs">
                     <div class="flex flex-wrap items-center gap-1.5">
@@ -350,10 +424,14 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     @foreach (var car in Model.Results)
                     {
-                        <div class="bg-white rounded-3xl overflow-hidden border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between h-full group">
+                        <div data-vehicle-id="@car.Id" class="vehicle-result-card bg-white rounded-3xl overflow-hidden border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between h-full group">
                             <div class="relative h-52 bg-gray-100 overflow-hidden">
                                 <img src="@EcoBikeImageHelper.GetVehicleThumbnail(car.Model, car.ThumbnailUrl)" alt="@car.Brand @car.Model" 
                                      class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                                <button type="button" data-fav-btn="@car.Id" onclick="toggleFavoriteVehicle(@car.Id, this)" title="Lưu xe yêu thích"
+                                        class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-gray-400 hover:text-rose-500 shadow-md flex items-center justify-center transition">
+                                    <i class="bi bi-heart text-sm"></i>
+                                </button>
                                 
                                 <div class="absolute top-3 left-3 flex flex-col gap-1.5">
                                     @switch (car.Category)
@@ -432,8 +510,8 @@
                                         <span class="text-xl font-black text-emerald-600">@car.PricePerDay.ToString("N0")</span>
                                         <span class="text-xs font-semibold text-gray-400">đ/ngày</span>
                                     </div>
-                                    <a href="/Vehicles/Details/@car.Id" 
-                                       class="bg-gray-900 hover:bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-md shadow-gray-900/10 flex items-center justify-center gap-1.5">
+                                    <a href="@BuildDetailUrl(car.Id)" 
+                                       class="bg-gray-900 hover:bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-md shadow-gray-900/10 flex items-center justify-center gap-1.5 whitespace-nowrap">
                                         <span>Chi tiết</span>
                                         <i class="bi bi-arrow-right"></i>
                                     </a>
@@ -496,5 +574,75 @@
                 radios.forEach(r => { if (r.value === 'false') r.checked = false; if (r.value === '') r.checked = true; });
             }
         }
+
+        function applySortBy(sortVal) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('SortBy', sortVal);
+            window.location.href = url.toString();
+        }
+
+        const WISHLIST_KEY = 'ecobike_favorite_vehicles';
+        let wishlistOnlyMode = false;
+
+        function getFavorites() {
+            try { return JSON.parse(localStorage.getItem(WISHLIST_KEY) || '[]'); }
+            catch { return []; }
+        }
+
+        function renderFavoritesState() {
+            const favs = getFavorites();
+            const badge = document.getElementById('wishlistCountBadge');
+            if (badge) badge.textContent = favs.length;
+
+            document.querySelectorAll('[data-fav-btn]').forEach(btn => {
+                const id = Number(btn.getAttribute('data-fav-btn'));
+                const icon = btn.querySelector('i');
+                const isFav = favs.includes(id);
+                if (isFav) {
+                    btn.classList.remove('text-gray-400');
+                    btn.classList.add('text-rose-500');
+                    if (icon) icon.className = 'bi bi-heart-fill text-sm';
+                } else {
+                    btn.classList.add('text-gray-400');
+                    btn.classList.remove('text-rose-500');
+                    if (icon) icon.className = 'bi bi-heart text-sm';
+                }
+            });
+
+            document.querySelectorAll('.vehicle-result-card').forEach(card => {
+                const id = Number(card.getAttribute('data-vehicle-id'));
+                card.style.display = (!wishlistOnlyMode || favs.includes(id)) ? '' : 'none';
+            });
+        }
+
+        function toggleFavoriteVehicle(id, btn) {
+            let favs = getFavorites();
+            if (favs.includes(id)) {
+                favs = favs.filter(x => x !== id);
+                if (window.showToast) window.showToast('warning', 'Đã bỏ lưu', 'Đã xóa xe khỏi danh sách yêu thích.');
+            } else {
+                favs.push(id);
+                if (window.showToast) window.showToast('success', 'Đã lưu xe yêu thích', 'Bạn có thể bấm nút Xe yêu thích để xem lại nhanh.');
+            }
+            localStorage.setItem(WISHLIST_KEY, JSON.stringify(favs));
+            renderFavoritesState();
+        }
+
+        function toggleWishlistFilter() {
+            wishlistOnlyMode = !wishlistOnlyMode;
+            const btn = document.getElementById('wishlistFilterBtn');
+            if (btn) {
+                if (wishlistOnlyMode) {
+                    btn.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-700');
+                    btn.classList.remove('bg-gray-50', 'border-gray-200', 'text-gray-700');
+                } else {
+                    btn.classList.remove('bg-rose-50', 'border-rose-400', 'text-rose-700');
+                    btn.classList.add('bg-gray-50', 'border-gray-200', 'text-gray-700');
+                }
+            }
+            renderFavoritesState();
+        }
+
+        document.addEventListener('DOMContentLoaded', renderFavoritesState);
     </script>
 }

@@ -51,6 +51,9 @@ namespace MiotoCarRental.ViewModels
         [BindProperty(SupportsGet = true)]
         public bool? InstantBookingOnly { get; set; }
 
+        [BindProperty(SupportsGet = true)]
+        public string? SortBy { get; set; }
+
         public List<Vehicle> Results { get; set; } = new();
         public int TotalCount { get; set; }
         public int FleetTotalCount { get; set; }
@@ -117,7 +120,13 @@ namespace MiotoCarRental.ViewModels
                     .ToList();
             }
 
-            Results = vehiclesList.OrderBy(v => v.PricePerDay).ToList();
+            Results = (SortBy?.ToLowerInvariant()) switch
+            {
+                "price_desc" => vehiclesList.OrderByDescending(v => v.PricePerDay).ToList(),
+                "range_desc" => vehiclesList.OrderByDescending(v => v.BatteryRangeKm).ThenBy(v => v.PricePerDay).ToList(),
+                "newest" => vehiclesList.OrderByDescending(v => v.YearManufacture).ThenByDescending(v => v.Id).ToList(),
+                _ => vehiclesList.OrderBy(v => v.PricePerDay).ToList()
+            };
             TotalCount = Results.Count;
         }
     }
@@ -138,12 +147,14 @@ namespace MiotoCarRental.ViewModels
         public Vehicle Vehicle { get; set; } = null!;
         public List<Review> Reviews { get; set; } = new();
         public List<DiscountCoupon> ActiveCoupons { get; set; } = new();
+        public List<CalendarBlocked> BusyRanges { get; set; } = new();
+        public List<Vehicle> RelatedVehicles { get; set; } = new();
         public double AverageRating { get; set; } = 5.0;
 
         public DateTime DefaultStartDate { get; set; } = DateTime.Today.AddDays(1);
         public DateTime DefaultEndDate { get; set; } = DateTime.Today.AddDays(3);
 
-        public async Task<IActionResult> OnGetAsync(int id)
+        public async Task<IActionResult> OnGetAsync(int id, DateTime? startDate = null, DateTime? endDate = null)
         {
             if (_context == null) return NotFound();
 
@@ -153,6 +164,14 @@ namespace MiotoCarRental.ViewModels
                 .FirstOrDefaultAsync(v => v.Id == id);
 
             if (vehicle == null) return NotFound();
+
+            if (startDate.HasValue && startDate.Value.Date >= DateTime.Today)
+            {
+                DefaultStartDate = startDate.Value.Date;
+                DefaultEndDate = (endDate.HasValue && endDate.Value.Date > DefaultStartDate)
+                    ? endDate.Value.Date
+                    : DefaultStartDate.AddDays(2);
+            }
 
             Vehicle = vehicle;
             Reviews = await _context.Reviews
@@ -165,6 +184,20 @@ namespace MiotoCarRental.ViewModels
                 .Where(c => c.IsActive && c.ExpiryDate >= DateTime.Today && (c.UsageLimit <= 0 || c.UsedCount < c.UsageLimit))
                 .OrderBy(c => c.Id)
                 .ToListAsync();
+
+            BusyRanges = await _context.CalendarBlockeds
+                .Where(c => c.VehicleId == id && c.EndDate >= DateTime.Today)
+                .OrderBy(c => c.StartDate)
+                .ToListAsync();
+
+            var sameCategoryActive = await _context.Vehicles
+                .Where(v => v.Id != id && v.Status == VehicleStatus.Active && v.Category == vehicle.Category)
+                .ToListAsync();
+
+            RelatedVehicles = sameCategoryActive
+                .OrderBy(v => v.PricePerDay)
+                .Take(3)
+                .ToList();
 
             AverageRating = Reviews.Any() ? Reviews.Average(r => r.Rating) : 5.0;
             return Page();

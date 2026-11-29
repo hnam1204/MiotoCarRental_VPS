@@ -35,6 +35,7 @@ namespace MiotoCarRental.ViewModels
         public List<Vehicle> Vehicles { get; set; } = new();
         public List<Booking> Bookings { get; set; } = new();
         public List<DiscountCoupon> Coupons { get; set; } = new();
+        public List<HostPayoutRequest> PayoutRequests { get; set; } = new();
 
         public async Task OnGetAsync()
         {
@@ -69,6 +70,10 @@ namespace MiotoCarRental.ViewModels
                 .ToListAsync();
             Coupons = await _context.DiscountCoupons
                 .OrderByDescending(c => c.CreatedAt)
+                .ToListAsync();
+            PayoutRequests = await _context.HostPayoutRequests
+                .Include(p => p.Host)
+                .OrderByDescending(p => p.CreatedAt)
                 .ToListAsync();
         }
     }

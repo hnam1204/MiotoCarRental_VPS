@@ -164,8 +164,27 @@ namespace MiotoCarRental.Helpers
                 list.Add(("https://upload.wikimedia.org/wikipedia/commons/5/58/Newone_-_Yellow_VinFast_Evo200_electric_scooter.jpg", "Cận cảnh thân xe máy điện chính hãng", "bi-eye"));
             }
 
-            // Đảm bảo luôn luôn trả về ĐÚNG 2 ẢNH NỔI BẬT NHẤT
-            return list.Take(2).ToList();
+            // Nếu Chủ xe đã tải lên ảnh thực tế mới hoặc đổi link ảnh khác ảnh mặc định -> Ưu tiên hiển thị đầu tiên!
+            var defaultThumb = GetVehicleThumbnail(model, null);
+            if (!string.IsNullOrWhiteSpace(currentThumb)
+                && !currentThumb.Contains("unsplash.com", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(currentThumb.Trim(), defaultThumb, StringComparison.OrdinalIgnoreCase))
+            {
+                list.Insert(0, (currentThumb.Trim(), $"{brand} {model} - Ảnh thực tế từ Chủ xe", "bi-camera-fill"));
+            }
+
+            if (extraImages != null)
+            {
+                foreach (var ex in extraImages.Where(img => !string.IsNullOrWhiteSpace(img.ImageUrl)))
+                {
+                    if (!list.Any(x => string.Equals(x.Url, ex.ImageUrl, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        list.Add((ex.ImageUrl, $"{brand} {model} - Ảnh chi tiết", "bi-images"));
+                    }
+                }
+            }
+
+            return list.Take(4).ToList();
         }
     }
 }

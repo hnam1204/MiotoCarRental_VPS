@@ -168,7 +168,7 @@
 
             <div class="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex items-center justify-between">
                 <div class="flex items-center gap-4">
-                    <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100" class="w-14 h-14 rounded-full object-cover ring-2 ring-emerald-500" />
+                    <img src="@(string.IsNullOrWhiteSpace(v.Host?.AvatarUrl) ? "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100" : v.Host.AvatarUrl)" class="w-14 h-14 rounded-full object-cover ring-2 ring-emerald-500" />
                     <div>
                         <span class="text-xs text-gray-400 font-bold uppercase">Chủ xe đối tác</span>
                         <h4 class="font-bold text-gray-900 text-base">@(v.Host?.FullName ?? "Nguyễn Văn Chủ Xe")</h4>
@@ -227,7 +227,7 @@
                             <i class="bi bi-calendar-event text-emerald-600"></i> Ngày &amp; Giờ nhận xe
                         </label>
                         <input type="datetime-local" id="bookingStartTime" name="StartTime" 
-                               value="@DateTime.Today.AddDays(1).ToString("yyyy-MM-ddT08:00")" 
+                               value="@Model.DefaultStartDate.ToString("yyyy-MM-ddT08:00")" 
                                min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")"
                                oninput="calculateLivePrice()" onchange="calculateLivePrice()"
                                class="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-semibold text-gray-800" required />
@@ -238,7 +238,7 @@
                             <i class="bi bi-calendar2-check text-emerald-600"></i> Ngày &amp; Giờ trả xe
                         </label>
                         <input type="datetime-local" id="bookingEndTime" name="EndTime" 
-                               value="@DateTime.Today.AddDays(3).ToString("yyyy-MM-ddT20:00")" 
+                               value="@Model.DefaultEndDate.ToString("yyyy-MM-ddT20:00")" 
                                min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")"
                                oninput="calculateLivePrice()" onchange="calculateLivePrice()"
                                class="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-semibold text-gray-800" required />
@@ -248,11 +248,42 @@
                         <i class="bi bi-exclamation-circle-fill"></i> Thời gian trả xe phải sau thời gian nhận xe ít nhất 1 giờ.
                     </div>
 
-                    <div class="pt-1">
+                    <div id="busyConflictMsg" class="hidden p-3 bg-amber-50 border border-amber-300 text-amber-900 text-xs rounded-xl font-semibold flex items-start gap-2">
+                        <i class="bi bi-calendar-x-fill text-amber-600 mt-0.5 shrink-0"></i>
+                        <span id="busyConflictText">Khoảng thời gian này xe đã có lịch đặt trước. Vui lòng chọn ngày khác.</span>
+                    </div>
+
+                    @if (Model.BusyRanges.Any())
+                    {
+                        <div class="p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs space-y-1.5">
+                            <div class="font-bold text-slate-700 flex items-center gap-1.5">
+                                <i class="bi bi-calendar-range text-rose-500"></i> Lịch xe đã kín / bảo dưỡng sắp tới:
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                @foreach (var br in Model.BusyRanges)
+                                {
+                                    <span class="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold">
+                                        @br.StartDate.ToString("dd/MM HH:mm") &rarr; @br.EndDate.ToString("dd/MM HH:mm")
+                                        @(br.Reason == "MAINTENANCE" ? "(Bảo dưỡng)" : "")
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    <div class="pt-1 space-y-2.5">
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" id="needsDeliveryCheckbox" name="NeedsDelivery" value="true" onchange="calculateLivePrice()" class="w-4 h-4 text-emerald-600 rounded" />
+                            <input type="checkbox" id="needsDeliveryCheckbox" name="NeedsDelivery" value="true" onchange="toggleDeliveryAddress(); calculateLivePrice();" class="w-4 h-4 text-emerald-600 rounded" />
                             <span class="text-xs font-bold text-gray-700">Giao xe tận nơi (+30.000 đ)</span>
                         </label>
+                        <div id="deliveryAddressWrapper" class="hidden">
+                            <label class="block text-[11px] font-bold text-emerald-700 mb-1">
+                                <i class="bi bi-geo-alt-fill"></i> Địa chỉ nhận xe tận nơi <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="deliveryAddressInput" name="DeliveryAddress"
+                                   placeholder="Nhập số nhà, tên đường, phường/quận nhận xe..."
+                                   class="w-full bg-emerald-50/40 border border-emerald-300 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-gray-800 focus:outline-none focus:border-emerald-600 focus:bg-white" />
+                        </div>
                     </div>
 
                     <div>
@@ -327,6 +358,43 @@
             </div>
         </div>
     </div>
+
+    @if (Model.RelatedVehicles.Any())
+    {
+        <section class="mt-12 pt-8 border-t border-gray-200 space-y-5">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-black text-gray-900">Xe máy điện cùng phân khúc gợi ý</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">Các lựa chọn tương đương đang sẵn sàng bàn giao nhanh</p>
+                </div>
+                <a href="/Vehicles?Category=@v.Category" class="text-xs font-bold text-emerald-600 hover:underline">Xem tất cả &rarr;</a>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                @foreach (var rv in Model.RelatedVehicles)
+                {
+                    <a href="/Vehicles/Details/@rv.Id?startDate=@Model.DefaultStartDate.ToString("yyyy-MM-dd")&endDate=@Model.DefaultEndDate.ToString("yyyy-MM-dd")"
+                       class="bg-white rounded-3xl overflow-hidden border border-gray-100 shadow-sm hover:shadow-lg transition group flex flex-col justify-between">
+                        <div class="h-44 bg-gray-100 overflow-hidden relative">
+                            <img src="@EcoBikeImageHelper.GetVehicleThumbnail(rv.Model, rv.ThumbnailUrl)" alt="@rv.Brand @rv.Model"
+                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                            <span class="absolute bottom-2.5 right-2.5 bg-black/60 text-white text-[11px] px-2.5 py-0.5 rounded-lg">
+                                @rv.BatteryRangeKm km/sạc
+                            </span>
+                        </div>
+                        <div class="p-4 space-y-2">
+                            <div class="text-[11px] text-gray-400 font-bold uppercase">@rv.Brand &bull; @rv.City</div>
+                            <h3 class="font-extrabold text-sm text-gray-900 group-hover:text-emerald-600 truncate">@rv.Brand @rv.Model</h3>
+                            <div class="flex items-center justify-between pt-2 border-t border-gray-100">
+                                <span class="text-base font-black text-emerald-600">@rv.PricePerDay.ToString("N0") đ<small class="text-gray-400 font-normal">/ngày</small></span>
+                                <span class="text-xs font-bold text-gray-700 group-hover:text-emerald-600">Xem xe &rarr;</span>
+                            </div>
+                        </div>
+                    </a>
+                }
+            </div>
+        </section>
+    }
 </div>
 
 <!-- Sticky Mobile Booking Bar (Ghim cố định đáy màn hình trên điện thoại di động) -->
@@ -492,11 +560,35 @@
             }
         });
 
+        const busyRangesData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+            Model.BusyRanges.Select(b => new {
+                start = b.StartDate.ToString("yyyy-MM-ddTHH:mm:ss"),
+                end = b.EndDate.ToString("yyyy-MM-ddTHH:mm:ss"),
+                label = $"{b.StartDate:dd/MM HH:mm} - {b.EndDate:dd/MM HH:mm}"
+            })
+        ));
+
+        function toggleDeliveryAddress() {
+            const cb = document.getElementById('needsDeliveryCheckbox');
+            const wrap = document.getElementById('deliveryAddressWrapper');
+            const inp = document.getElementById('deliveryAddressInput');
+            if (!cb || !wrap || !inp) return;
+            if (cb.checked) {
+                wrap.classList.remove('hidden');
+                inp.required = true;
+            } else {
+                wrap.classList.add('hidden');
+                inp.required = false;
+            }
+        }
+
         function calculateLivePrice() {
             const startInput = document.getElementById('bookingStartTime');
             const endInput = document.getElementById('bookingEndTime');
             const deliveryCheckbox = document.getElementById('needsDeliveryCheckbox');
             const errorMsg = document.getElementById('dateErrorMsg');
+            const conflictBox = document.getElementById('busyConflictMsg');
+            const conflictText = document.getElementById('busyConflictText');
             const submitBtn = document.getElementById('submitBookingBtn');
 
             if (!startInput || !endInput) return;
@@ -506,6 +598,7 @@
 
             if (isNaN(startDate.getTime()) || isNaN(endDate.getTime()) || endDate <= startDate) {
                 if (errorMsg) errorMsg.classList.remove('hidden');
+                if (conflictBox) conflictBox.classList.add('hidden');
                 if (submitBtn) {
                     submitBtn.disabled = true;
                     submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
@@ -514,9 +607,21 @@
             }
 
             if (errorMsg) errorMsg.classList.add('hidden');
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            const overlapped = busyRangesData.find(r => startDate < new Date(r.end) && endDate > new Date(r.start));
+            if (overlapped) {
+                if (conflictBox) conflictBox.classList.remove('hidden');
+                if (conflictText) conflictText.textContent = `Trùng lịch xe đã đặt (${overlapped.label}). Vui lòng chọn khoảng ngày khác.`;
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            } else {
+                if (conflictBox) conflictBox.classList.add('hidden');
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
             }
 
             const diffMs = endDate.getTime() - startDate.getTime();

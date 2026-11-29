@@ -1,30 +1,132 @@
 @page "/Host/BecomeHost"
 @model MiotoCarRental.ViewModels.BecomeHostPageModel
 @{
-    ViewData["Title"] = "Trở thành đối tác Chủ xe EcoBike";
+    ViewData["Title"] = "Đăng ký Đối tác Chủ xe";
 }
 
-<div class="max-w-4xl mx-auto px-4 sm:px-6 py-12">
-    <div class="bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 rounded-3xl p-8 sm:p-12 text-white shadow-xl relative overflow-hidden">
-        <div class="relative z-10 max-w-2xl space-y-4">
-            <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-xs font-black uppercase tracking-wider">
-                <i class="bi bi-lightning-charge-fill text-amber-300"></i> Kinh tế chia sẻ xanh
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
+    <!-- Hero + Interactive Revenue Calculator -->
+    <section class="bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 rounded-3xl p-7 sm:p-11 text-white shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div class="lg:col-span-7 space-y-4">
+            <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/20 border border-white/30 text-xs font-black uppercase tracking-wider">
+                <i class="bi bi-lightning-charge-fill text-amber-300"></i> Kinh tế chia sẻ xanh • Chia sẻ 85% Doanh thu
             </span>
             <h1 class="text-3xl sm:text-4xl font-black tracking-tight leading-tight">
-                Biến Chiếc Xe Máy Điện Của Bạn Thành Cỗ Máy Sinh Lời Bền Vững
+                Biến Chiếc Xe Máy Điện Nhàn Rỗi Thành Nguồn Thu Nhập Thụ Động
             </h1>
             <p class="text-sm sm:text-base text-emerald-50 leading-relaxed font-medium">
-                Gia nhập mạng lưới hơn 500+ chủ xe VinFast & Dat Bike trên EcoBike. Kiếm thêm từ <strong>4.000.000đ - 10.000.000đ/tháng</strong> từ xe máy điện nhàn rỗi.
+                Gia nhập mạng lưới đối tác Chủ xe VinFast, Dat Bike, Yadea &amp; Selex trên EcoBike. Toàn bộ chuyến thuê đều có hợp đồng điện tử ký số và bảo hiểm hai chiều MIC.
             </p>
 
-            <div class="pt-4 flex flex-col sm:flex-row items-center gap-4">
-                <form action="/Host/BecomeHostConfirmed" method="post" class="w-full sm:w-auto">
-                    <button type="submit" 
+            <div class="grid grid-cols-3 gap-3 pt-2 text-center sm:text-left">
+                <div class="bg-white/15 border border-white/25 rounded-2xl p-3.5">
+                    <div class="text-xl font-black text-amber-200">85%</div>
+                    <div class="text-[11px] text-emerald-50">Chủ xe thực nhận</div>
+                </div>
+                <div class="bg-white/15 border border-white/25 rounded-2xl p-3.5">
+                    <div class="text-xl font-black text-amber-200">100%</div>
+                    <div class="text-[11px] text-emerald-50">Khách xác thực eKYC</div>
+                </div>
+                <div class="bg-white/15 border border-white/25 rounded-2xl p-3.5">
+                    <div class="text-xl font-black text-amber-200">24/7</div>
+                    <div class="text-[11px] text-emerald-50">Rút doanh thu tự động</div>
+                </div>
+            </div>
+
+            <div class="pt-3">
+                <form action="/Host/BecomeHostConfirmed" method="post">
+                    <button type="submit"
                             class="w-full sm:w-auto px-8 py-4 bg-white text-emerald-800 hover:bg-emerald-50 font-black text-sm rounded-2xl shadow-lg transition transform hover:-translate-y-0.5 flex items-center justify-center gap-2">
                         <i class="bi bi-check-circle-fill text-emerald-600 text-lg"></i> KÍCH HOẠT QUYỀN CHỦ XE NGAY (MIỄN PHÍ)
                     </button>
                 </form>
             </div>
         </div>
-    </div>
+
+        <!-- Công cụ Ước tính Thu nhập hàng tháng -->
+        <div class="lg:col-span-5 bg-white text-slate-800 rounded-3xl p-6 shadow-2xl space-y-4">
+            <div class="pb-3 border-b border-slate-100">
+                <span class="text-[11px] font-bold uppercase text-emerald-600">Công cụ dự toán thu nhập</span>
+                <h2 class="text-lg font-black text-slate-900">Ước tính doanh thu hàng tháng của bạn</h2>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Dòng xe máy điện của bạn</label>
+                    <select id="calcBikeRate" onchange="updateHostEstimate()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-semibold text-slate-800">
+                        <option value="80000">Xe học sinh / Miễn A1 (Evo200 Lite, Yadea) — ~80.000đ/ngày</option>
+                        <option value="130000" selected>Xe đô thị tầm trung (VinFast Evo200, Feliz S) — ~130.000đ/ngày</option>
+                        <option value="180000">Xe đường dài / Pin khủng (Dat Bike Quantum) — ~180.000đ/ngày</option>
+                        <option value="220000">Xe thể thao cao cấp (VinFast Theon S, Vento S) — ~220.000đ/ngày</option>
+                    </select>
+                </div>
+
+                <div>
+                    <div class="flex justify-between font-bold text-slate-700 mb-1">
+                        <span>Số ngày cho thuê mỗi tháng:</span>
+                        <span id="calcDaysLabel" class="text-emerald-700">20 ngày / tháng</span>
+                    </div>
+                    <input type="range" id="calcDaysRange" min="5" max="30" value="20" oninput="updateHostEstimate()"
+                           class="w-full accent-emerald-600 cursor-pointer" />
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Số lượng xe đăng lên sàn</label>
+                    <select id="calcFleetSize" onchange="updateHostEstimate()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 font-semibold text-slate-800">
+                        <option value="1" selected>1 xe cá nhân nhàn rỗi</option>
+                        <option value="2">2 xe gia đình</option>
+                        <option value="5">Đội xe 5 chiếc kinh doanh</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center space-y-1">
+                <span class="text-xs font-bold text-emerald-800 block">Thu nhập thực nhận dự kiến (sau phí sàn 15%):</span>
+                <div id="calcNetResult" class="text-3xl font-black text-emerald-700">2.210.000đ</div>
+                <span class="text-[11px] text-emerald-600 block">/ tháng chuyển thẳng về tài khoản ngân hàng</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3 Bước Hợp Tác -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-2.5">
+            <span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 font-black flex items-center justify-center">01</span>
+            <h3 class="text-base font-bold text-slate-900">Kích hoạt &amp; Đăng thông tin xe</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                Tải ảnh xe thực tế từ điện thoại hoặc chọn mẫu thông số cài sẵn (dung lượng pin, vận tốc, quy định bằng A1) chỉ trong 2 phút.
+            </p>
+        </div>
+        <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-2.5">
+            <span class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 font-black flex items-center justify-center">02</span>
+            <h3 class="text-base font-bold text-slate-900">Duyệt đơn &amp; Bàn giao số hóa</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                Khách đặt cọc giữ chỗ 30% online và ký hợp đồng điện tử. Bạn ghi nhận ODO &amp; % Pin trực tiếp trên biên bản Check-in / Check-out.
+            </p>
+        </div>
+        <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-2.5">
+            <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 font-black flex items-center justify-center">03</span>
+            <h3 class="text-base font-bold text-slate-900">Đối soát &amp; Rút doanh thu 85%</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                Doanh thu tự động hạch toán minh bạch vào Ví Chủ xe ngay khi hoàn tất chuyến đi. Tạo lệnh rút tiền bất kỳ lúc nào.
+            </p>
+        </div>
+    </section>
 </div>
+
+@section Scripts {
+    <script>
+        function updateHostEstimate() {
+            const rate = Number(document.getElementById('calcBikeRate')?.value || 130000);
+            const days = Number(document.getElementById('calcDaysRange')?.value || 20);
+            const count = Number(document.getElementById('calcFleetSize')?.value || 1);
+
+            const daysLabel = document.getElementById('calcDaysLabel');
+            if (daysLabel) daysLabel.textContent = `${days} ngày / tháng`;
+
+            const net = Math.round(rate * days * count * 0.85);
+            const res = document.getElementById('calcNetResult');
+            if (res) res.textContent = net.toLocaleString('vi-VN') + 'đ';
+        }
+    </script>
+}

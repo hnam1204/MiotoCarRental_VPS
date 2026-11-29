@@ -329,7 +329,7 @@
     <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3 sticky top-16 z-30">
         <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
             <button type="button" onclick="filterAdminSection('all', this)" class="admin-tab-btn px-3 py-2 rounded-lg bg-slate-900 text-white transition">
-                Tất cả phân khu (5)
+                Tất cả phân khu (6)
             </button>
             <button type="button" onclick="filterAdminSection('section-kyc', this)" class="admin-tab-btn px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
                 1. Duyệt GPLX A1 (@Model.PendingLicenseCount chờ)
@@ -345,6 +345,9 @@
             </button>
             <button type="button" onclick="filterAdminSection('section-coupons', this)" class="admin-tab-btn px-3 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
                 <i class="bi bi-ticket-perforated-fill mr-0.5"></i> 5. Mã giảm giá (@Model.Coupons.Count)
+            </button>
+            <button type="button" onclick="filterAdminSection('section-payouts', this)" class="admin-tab-btn px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition">
+                <i class="bi bi-bank mr-0.5"></i> 6. Giải ngân Host (@Model.PayoutRequests.Count(p => p.Status == PayoutStatus.Pending) chờ)
             </button>
         </div>
 
@@ -399,17 +402,15 @@
                             <td class="py-3.5 px-4">
                                 @if (!string.IsNullOrEmpty(u.DriverLicenseNo))
                                 {
+                                    var gplxImgUrl = string.IsNullOrWhiteSpace(u.DriverLicenseImage) ? "/images/sample-gplx-a1.svg" : u.DriverLicenseImage;
                                     <div class="flex items-center gap-1.5 flex-wrap">
-                                        <span class="font-mono text-xs font-bold bg-slate-100 text-slate-800 px-2.5 py-1 rounded border border-slate-300">
+                                        <span class="font-mono text-xs font-bold bg-slate-100 text-slate-800 px-2.5 py-1 rounded border border-slate-300 whitespace-nowrap">
                                             <i class="bi bi-card-heading mr-1 text-slate-500"></i>@u.DriverLicenseNo
                                         </span>
-                                        @if (!string.IsNullOrEmpty(u.DriverLicenseImage))
-                                        {
-                                            <a href="@u.DriverLicenseImage" target="_blank" title="Xem ảnh chụp bằng lái"
-                                               class="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 hover:underline inline-flex items-center gap-1 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                                <i class="bi bi-image"></i> Xem ảnh
-                                            </a>
-                                        }
+                                        <button type="button" onclick="openKycLightbox('@gplxImgUrl', '@Html.Raw(u.FullName.Replace("'", "\\'"))', '@u.DriverLicenseNo')"
+                                                class="text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 inline-flex items-center gap-1 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200 transition whitespace-nowrap">
+                                            <i class="bi bi-zoom-in"></i> Đối soát ảnh
+                                        </button>
                                     </div>
                                 }
                                 else
@@ -513,7 +514,7 @@
                     {
                         @foreach (var b in Model.Bookings)
                         {
-                            var platformFee = b.TotalAmount * 0.15m;
+                            var platformFee = b.Status == BookingStatus.Cancelled ? 0m : b.TotalAmount * 0.15m;
                             <tr class="hover:bg-slate-50/80 admin-searchable-row">
                                 <td class="py-3.5 px-6 font-mono text-xs font-bold text-slate-800">#@b.BookingCode</td>
                                 <td class="py-3.5 px-4">
@@ -561,10 +562,10 @@
                                         </a>
                                         @if (b.Status != BookingStatus.Completed && b.Status != BookingStatus.Cancelled)
                                         {
-                                            <form action="/Admin/CancelBooking" method="post" class="inline">
+                                            <form action="/Admin/CancelBooking" method="post" class="inline" onsubmit="return confirm('Bạn chắc chắn muốn HỦY đơn đặt xe #@b.BookingCode và giải phóng lịch xe?');">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="bookingId" value="@b.Id" />
-                                                <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium transition">
+                                                <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium transition whitespace-nowrap">
                                                     Hủy đơn
                                                 </button>
                                             </form>
@@ -722,13 +723,13 @@
                                 @switch (u.Role)
                                 {
                                     case UserRole.Admin:
-                                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white">Quản trị viên (Admin)</span>
+                                        <span class="inline-block whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white">Quản trị viên (Admin)</span>
                                         break;
                                     case UserRole.Host:
-                                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">Chủ xe (Host)</span>
+                                        <span class="inline-block whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">Chủ xe (Host)</span>
                                         break;
                                     default:
-                                        <span class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700">Khách thuê (Renter)</span>
+                                        <span class="inline-block whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700">Khách thuê (Renter)</span>
                                         break;
                                 }
                             </td>
@@ -968,6 +969,121 @@
         </div>
     </div>
 
+    <!-- 6. Host Payout Approval Table -->
+    <div id="payouts" data-admin-section="section-payouts" class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden scroll-mt-28">
+        <div class="px-6 py-4 border-b border-slate-200 bg-emerald-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center justify-center">06</span>
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Đối soát &amp; Giải ngân Doanh thu Chủ xe (@Model.PayoutRequests.Count lệnh)</h2>
+                    <p class="text-xs text-slate-500">Xác nhận chuyển khoản 85% doanh thu cho Đối tác Chủ xe hoặc từ chối hoàn về ví</p>
+                </div>
+            </div>
+            <span class="text-xs font-semibold px-3 py-1 rounded-md bg-white border border-slate-200 text-slate-700">
+                @Model.PayoutRequests.Count(p => p.Status == PayoutStatus.Pending) lệnh chờ giải ngân
+            </span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
+                        <th class="py-3 px-6">Mã lệnh</th>
+                        <th class="py-3 px-4">Đối tác Chủ xe</th>
+                        <th class="py-3 px-4">Ngân hàng thụ hưởng</th>
+                        <th class="py-3 px-4">Số tiền giải ngân</th>
+                        <th class="py-3 px-4">Trạng thái</th>
+                        <th class="py-3 px-6 text-right">Thao tác kế toán</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                    @if (!Model.PayoutRequests.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="py-8 text-center text-slate-500 text-xs">Hiện chưa có yêu cầu rút doanh thu nào từ Chủ xe.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var p in Model.PayoutRequests)
+                        {
+                            <tr class="hover:bg-slate-50/80 admin-searchable-row">
+                                <td class="py-3.5 px-6 font-mono text-xs font-bold text-slate-800">
+                                    #WD-@p.Id.ToString("D4")
+                                    <div class="font-sans font-normal text-[11px] text-slate-400">@p.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                                </td>
+                                <td class="py-3.5 px-4 text-xs">
+                                    <div class="font-bold text-slate-900">@(p.Host?.FullName ?? "Đối tác Chủ xe")</div>
+                                    <div class="text-slate-500">@p.Host?.Phone</div>
+                                </td>
+                                <td class="py-3.5 px-4 text-xs">
+                                    <div class="font-bold text-slate-800">@p.BankName &bull; <span class="font-mono">@p.AccountNumber</span></div>
+                                    <div class="text-slate-500 uppercase">@p.AccountHolder</div>
+                                </td>
+                                <td class="py-3.5 px-4 font-black text-emerald-700 whitespace-nowrap">@p.Amount.ToString("N0")đ</td>
+                                <td class="py-3.5 px-4">
+                                    @switch (p.Status)
+                                    {
+                                        case PayoutStatus.Approved:
+                                            <span class="inline-block whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Đã giải ngân</span>
+                                            break;
+                                        case PayoutStatus.Rejected:
+                                            <span class="inline-block whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">Đã từ chối</span>
+                                            break;
+                                        default:
+                                            <span class="inline-block whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">Chờ giải ngân</span>
+                                            break;
+                                    }
+                                </td>
+                                <td class="py-3.5 px-6 text-right">
+                                    @if (p.Status == PayoutStatus.Pending)
+                                    {
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <form action="/Admin/ApprovePayout" method="post" class="inline">
+                                                <input type="hidden" name="payoutId" value="@p.Id" />
+                                                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition whitespace-nowrap">
+                                                    <i class="bi bi-check2-circle"></i> Duyệt chi
+                                                </button>
+                                            </form>
+                                            <form action="/Admin/RejectPayout" method="post" class="inline" onsubmit="return confirm('Từ chối lệnh rút tiền #WD-@p.Id.ToString("D4") và hoàn lại số dư cho Chủ xe?');">
+                                                <input type="hidden" name="payoutId" value="@p.Id" />
+                                                <button type="submit" class="bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition whitespace-nowrap">
+                                                    Từ chối
+                                                </button>
+                                            </form>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-xs text-slate-400">@(p.AdminNote ?? "Đã đối soát")</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modal Phóng To Đối Soát Ảnh GPLX -->
+    <div id="kycLightboxModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs items-center justify-center p-4" onclick="closeKycLightbox()">
+        <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-2xl border border-slate-200 space-y-3" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                <div>
+                    <h3 id="kycModalUserName" class="text-base font-bold text-slate-900">Đối soát hồ sơ GPLX</h3>
+                    <p id="kycModalLicenseNo" class="text-xs font-mono text-emerald-700 font-bold"></p>
+                </div>
+                <button type="button" onclick="closeKycLightbox()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <i class="bi bi-x-lg text-xs"></i>
+                </button>
+            </div>
+            <div class="bg-slate-900 rounded-xl p-3 flex items-center justify-center">
+                <img id="kycModalImage" src="" alt="Ảnh GPLX" class="max-h-[65vh] w-auto object-contain rounded-lg" />
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Chỉnh Sửa Mã Giảm Giá -->
     <div id="editCouponModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
@@ -1075,7 +1191,7 @@
         ];
         @foreach (var b in Model.Bookings)
         {
-            var fee = (long)(b.TotalAmount * 0.15m);
+            var fee = b.Status == BookingStatus.Cancelled ? 0L : (long)(b.TotalAmount * 0.15m);
             <text>
             rows.push(['#@b.BookingCode', '@Html.Raw((b.Vehicle?.Brand + " " + b.Vehicle?.Model).Replace("'", ""))', '@Html.Raw((b.Renter?.FullName ?? "").Replace("'", ""))', '@b.StartTime.ToString("yyyy-MM-dd")', '@b.EndTime.ToString("yyyy-MM-dd")', '@b.TotalAmount', '@fee', '@b.Status']);
             </text>
@@ -1087,6 +1203,28 @@
         a.href = url;
         a.download = 'Bao_Cao_Doanh_Thu_EcoBike_Admin.csv';
         a.click();
+    }
+
+    function openKycLightbox(imgUrl, userName, licenseNo) {
+        const modal = document.getElementById('kycLightboxModal');
+        const img = document.getElementById('kycModalImage');
+        const nameEl = document.getElementById('kycModalUserName');
+        const licEl = document.getElementById('kycModalLicenseNo');
+        if (img) img.src = imgUrl;
+        if (nameEl) nameEl.textContent = 'Hồ sơ GPLX: ' + userName;
+        if (licEl) licEl.textContent = 'Số hiệu đăng ký: ' + licenseNo;
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+    }
+
+    function closeKycLightbox() {
+        const modal = document.getElementById('kycLightboxModal');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
     }
 
     function openEditCouponModal(id, code, title, desc, badge, pct, maxAmt, minDays, limit, expiry) {

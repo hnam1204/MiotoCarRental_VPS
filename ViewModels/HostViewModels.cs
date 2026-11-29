@@ -186,9 +186,14 @@ namespace MiotoCarRental.ViewModels
 
         public List<Vehicle> MyVehicles { get; set; } = new();
         public List<Booking> IncomingBookings { get; set; } = new();
+        public List<HostPayoutRequest> PayoutHistory { get; set; } = new();
+        public List<CalendarBlocked> MaintenanceBlocks { get; set; } = new();
         public int TotalVehicles { get; set; }
         public int ActiveBookingsCount { get; set; }
         public decimal TotalRevenue { get; set; }
+        public decimal HostNetEarnings { get; set; }
+        public decimal WithdrawnOrPendingAmount { get; set; }
+        public decimal AvailableWalletBalance { get; set; }
 
         public async Task OnGetAsync()
         {
@@ -211,9 +216,27 @@ namespace MiotoCarRental.ViewModels
                 .OrderByDescending(b => b.CreatedAt)
                 .ToListAsync();
 
-            TotalRevenue = IncomingBookings
-                .Where(b => b.Status == BookingStatus.Completed || b.Status == BookingStatus.InProgress)
-                .Sum(b => b.RentalFee);
+            PayoutHistory = await _context.HostPayoutRequests
+                .Where(p => p.HostId == hostId)
+                .OrderByDescending(p => p.CreatedAt)
+                .ToListAsync();
+
+            MaintenanceBlocks = await _context.CalendarBlockeds
+                .Include(c => c.Vehicle)
+                .Where(c => myVehicleIds.Contains(c.VehicleId) && c.Reason == "MAINTENANCE" && c.EndDate >= DateTime.Today)
+                .OrderBy(c => c.StartDate)
+                .ToListAsync();
+
+            var totalGross = IncomingBookings
+                .Where(b => b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed || b.Status == BookingStatus.InProgress)
+                .Sum(b => b.TotalAmount);
+
+            TotalRevenue = totalGross;
+            HostNetEarnings = Math.Round(totalGross * 0.85m, 0);
+            WithdrawnOrPendingAmount = PayoutHistory
+                .Where(p => p.Status != PayoutStatus.Rejected)
+                .Sum(p => p.Amount);
+            AvailableWalletBalance = Math.Max(0m, HostNetEarnings - WithdrawnOrPendingAmount);
 
             TotalVehicles = MyVehicles.Count;
             ActiveBookingsCount = IncomingBookings.Count(b => b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress);

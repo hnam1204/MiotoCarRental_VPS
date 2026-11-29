@@ -118,6 +118,22 @@
                     <i class="bi bi-calendar-x text-emerald-600"></i> @Model.EndTime.ToString("dd/MM/yyyy HH:mm")
                 </span>
             </div>
+            @if (!string.IsNullOrWhiteSpace(Model.DeliveryAddress))
+            {
+                <div class="sm:col-span-2 pt-2 border-t border-gray-100">
+                    <span class="text-gray-400 block mb-0.5">Địa chỉ giao xe tận nơi theo yêu cầu:</span>
+                    <span class="font-bold text-emerald-700 text-xs flex items-center gap-1.5">
+                        <i class="bi bi-truck text-emerald-600"></i> @Model.DeliveryAddress
+                    </span>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.CustomerNote))
+            {
+                <div class="sm:col-span-2 pt-2 border-t border-gray-100">
+                    <span class="text-gray-400 block mb-0.5">Ghi chú từ khách thuê:</span>
+                    <span class="font-semibold text-gray-700 text-xs italic">"@Model.CustomerNote"</span>
+                </div>
+            }
         </div>
 
         <div class="space-y-2 text-xs">
@@ -350,6 +366,15 @@
                         </svg>
                         <span>Cổng VNPAY (Thẻ ATM Nội địa / QR Napas / Visa)</span>
                         <i class="bi bi-arrow-right group-hover:translate-x-1 transition-transform"></i>
+                    </button>
+                </form>
+
+                <!-- 2b. Nút Mô phỏng Thanh toán Cọc Nhanh (Hỗ trợ Demo Local / Chấm Đồ án) -->
+                <form action="/Bookings/SimulatePayment" method="post">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold py-2.5 px-5 rounded-2xl transition flex items-center justify-center gap-2 text-xs">
+                        <i class="bi bi-lightning-charge-fill text-emerald-600"></i>
+                        <span>Mô phỏng xác nhận đã chuyển khoản cọc 30% (Demo nhanh)</span>
                     </button>
                 </form>
 

@@ -1,0 +1,145 @@
+@page "/Guide"
+@{
+    ViewData["Title"] = "Hướng dẫn thuê xe & Chính sách bảo hiểm";
+}
+
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
+    <!-- Hero Banner -->
+    <section class="bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-800 rounded-3xl p-8 sm:p-12 text-white shadow-xl relative overflow-hidden">
+        <div class="relative z-10 max-w-3xl space-y-4">
+            <span class="inline-flex items-center gap-1.5 bg-white/20 border border-white/30 text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-full">
+                <i class="bi bi-book-half text-amber-300"></i> Cẩm nang Khách thuê &amp; Bảo hiểm EcoBike
+            </span>
+            <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+                Quy trình Thuê Xe Máy Điện Tự Lái Nhanh Trong 5 Phút
+            </h1>
+            <p class="text-sm sm:text-base text-emerald-50 leading-relaxed">
+                Minh bạch 100% chi phí thuê, hợp đồng điện tử pháp lý rõ ràng, bảo hiểm tai nạn MIC hai chiều và miễn bằng lái A1 cho nhóm xe học sinh – sinh viên dưới 50km/h.
+            </p>
+            <div class="pt-2 flex flex-wrap gap-3">
+                <a href="/Vehicles" class="bg-white text-emerald-800 hover:bg-emerald-50 font-bold text-xs sm:text-sm px-6 py-3 rounded-xl shadow-md transition inline-flex items-center gap-2">
+                    <i class="bi bi-search"></i> Chọn xe máy điện ngay
+                </a>
+                <a href="/Home/Stations" class="bg-white/15 hover:bg-white/25 text-white border border-white/30 font-semibold text-xs sm:text-sm px-5 py-3 rounded-xl transition inline-flex items-center gap-2">
+                    <i class="bi bi-ev-station"></i> Tra cứu 11 trạm sạc &amp; đổi pin
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4 Bước Thuê Xe -->
+    <section class="space-y-5">
+        <div>
+            <h2 class="text-2xl font-black text-slate-900">1. Quy trình 4 bước đặt &amp; nhận xe</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">Áp dụng đồng nhất tại TP. Hồ Chí Minh, Hà Nội và Đà Nẵng</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-3">
+                <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 font-black text-lg flex items-center justify-center">01</div>
+                <h3 class="font-bold text-slate-900 text-base">Chọn xe &amp; Lịch trình</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Tìm xe theo thành phố, cự ly pin hoặc chọn nhóm <strong>Miễn bằng A1 (&lt;50km/h)</strong>. Hệ thống tự động kiểm tra lịch trống thời gian thực.
+                </p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-3">
+                <div class="w-11 h-11 rounded-xl bg-blue-100 text-blue-700 font-black text-lg flex items-center justify-center">02</div>
+                <h3 class="font-bold text-slate-900 text-base">Đặt cọc giữ chỗ 30%</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Áp mã giảm giá (nếu có) và thanh toán cọc 30% qua <strong>VietQR tự động 24/7</strong> hoặc cổng thẻ <strong>VNPAY</strong> để khóa lịch xe.
+                </p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-3">
+                <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 font-black text-lg flex items-center justify-center">03</div>
+                <h3 class="font-bold text-slate-900 text-base">Ký Hợp đồng &amp; Nhận xe</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Ký tên điện tử trực tiếp trên màn hình, xuất trình CCCD gắn chip. Chủ xe đồng kiểm ODO, mức pin LFP và giao kèm 02 mũ bảo hiểm + sạc.
+                </p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-3">
+                <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 font-black text-lg flex items-center justify-center">04</div>
+                <h3 class="font-bold text-slate-900 text-base">Trả xe &amp; Tất toán</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Chủ xe nghiệm thu ODO cuối hành trình, tất toán 70% còn lại, hoàn trả ngay giấy tờ thế chấp và mở khóa đánh giá sao chuyến đi.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Chính sách Giấy tờ & Bảo hiểm MIC -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-4">
+            <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
+                <i class="bi bi-person-vcard-fill text-emerald-600 text-xl"></i> Quy định Giấy tờ &amp; Thế chấp nhận xe
+            </h3>
+            <ul class="space-y-3 text-xs sm:text-sm text-slate-600">
+                <li class="flex items-start gap-2.5">
+                    <i class="bi bi-check-circle-fill text-emerald-600 mt-0.5"></i>
+                    <span><strong>Xe phổ thông Học sinh / Sinh viên (&lt;50km/h):</strong> Chỉ cần CCCD gắn chip (hoặc Thẻ học sinh/sinh viên), <strong>KHÔNG yêu cầu bằng lái A1</strong>.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <i class="bi bi-check-circle-fill text-emerald-600 mt-0.5"></i>
+                    <span><strong>Xe đô thị / Đường dài / Thể thao (&gt;50km/h):</strong> Yêu cầu GPLX hạng A1/A2 đã được xác thực hợp lệ tại mục <a href="/Account/Profile" class="text-emerald-600 font-bold hover:underline">Hồ sơ cá nhân</a>.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <i class="bi bi-check-circle-fill text-emerald-600 mt-0.5"></i>
+                    <span><strong>Tài sản thế chấp linh hoạt:</strong> Giữ lại CCCD gắn chip đối chiếu VNeID hoặc đặt cọc thế chấp 2.000.000đ (hoàn trả đủ 100% ngay khi trả xe).</span>
+                </li>
+            </ul>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-4">
+            <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
+                <i class="bi bi-shield-fill-check text-blue-600 text-xl"></i> Chính sách Bảo hiểm Chuyến đi MIC &amp; Huỷ đơn
+            </h3>
+            <ul class="space-y-3 text-xs sm:text-sm text-slate-600">
+                <li class="flex items-start gap-2.5">
+                    <i class="bi bi-shield-check text-blue-600 mt-0.5"></i>
+                    <span><strong>Gói Bảo hiểm MIC (15.000đ/ngày):</strong> Bảo vệ thiệt hại vật chất thân vỏ xe điện, pin LFP và hỗ trợ cứu hộ kỹ thuật khẩn cấp 24/7.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <i class="bi bi-shield-check text-blue-600 mt-0.5"></i>
+                    <span><strong>Chính sách hủy chuyến miễn phí:</strong> Khách thuê được hủy đơn miễn phí 100% trên hệ thống trước khi thanh toán cọc hoặc trước giờ nhận xe 24h.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <i class="bi bi-shield-check text-blue-600 mt-0.5"></i>
+                    <span><strong> Cam kết pin đầy khi nhận xe:</strong> Chủ xe bàn giao phương tiện với dung lượng pin từ 85% – 100% kèm bộ sạc tiêu chuẩn theo xe.</span>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- Câu hỏi thường gặp (FAQ) -->
+    <section class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-4">
+        <h2 class="text-xl font-black text-slate-900">2. Câu hỏi thường gặp (FAQ)</h2>
+        <div class="divide-y divide-slate-100 text-xs sm:text-sm">
+            <details class="py-3.5 group" open>
+                <summary class="font-bold text-slate-900 cursor-pointer flex items-center justify-between">
+                    <span>Đi mưa lớn hoặc đường ngập nhẹ xe máy điện có bị chết máy không?</span>
+                    <i class="bi bi-chevron-down text-slate-400 group-open:rotate-180 transition-transform"></i>
+                </summary>
+                <p class="text-slate-600 mt-2 leading-relaxed">
+                    Các dòng xe VinFast (Evo200, Feliz S, Vento S, Theon S) và Dat Bike trên EcoBike đều đạt chuẩn chống nước <strong>IP67</strong>, vận hành an toàn qua vùng ngập nước 0.5m trong 30 phút.
+                </p>
+            </details>
+            <details class="py-3.5 group">
+                <summary class="font-bold text-slate-900 cursor-pointer flex items-center justify-between">
+                    <span>Đang đi giữa đường gần hết pin thì sạc ở đâu?</span>
+                    <i class="bi bi-chevron-down text-slate-400 group-open:rotate-180 transition-transform"></i>
+                </summary>
+                <p class="text-slate-600 mt-2 leading-relaxed">
+                    Bạn có thể cắm sạc qua ổ điện 220V dân dụng bất kỳ bằng củ sạc kèm theo xe, hoặc mở bản đồ <a href="/Home/Stations" class="text-emerald-600 font-bold hover:underline">Trạm sạc &amp; Tủ đổi pin</a> để định vị GPS trạm V-GREEN / tủ đổi pin Selex gần nhất.
+                </p>
+            </details>
+            <details class="py-3.5 group">
+                <summary class="font-bold text-slate-900 cursor-pointer flex items-center justify-between">
+                    <span>Làm sao để đăng xe nhàn rỗi lên sàn EcoBike kiếm thêm thu nhập?</span>
+                    <i class="bi bi-chevron-down text-slate-400 group-open:rotate-180 transition-transform"></i>
+                </summary>
+                <p class="text-slate-600 mt-2 leading-relaxed">
+                    Chỉ cần truy cập trang <a href="/Host/BecomeHost" class="text-emerald-600 font-bold hover:underline">Đăng ký đối tác Chủ xe</a>, kích hoạt miễn phí trong 1 chạm và hưởng mức chia sẻ doanh thu cao nhất thị trường <strong>85% về ví Chủ xe</strong>.
+                </p>
+            </details>
+        </div>
+    </section>
+</div>

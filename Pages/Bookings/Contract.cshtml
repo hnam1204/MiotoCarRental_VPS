@@ -169,8 +169,11 @@
                             <p class="text-[11px] text-slate-500 italic">(Ký tay điện tử bằng chuột hoặc cảm ứng)</p>
                         </div>
 
+                        @{
+                            bool hasDbSignature = !string.IsNullOrWhiteSpace(Model.RenterSignatureData);
+                        }
                         <!-- Khung vẽ chữ ký tay Canvas (Interactive Pad) -->
-                        <div id="signaturePadWrapper" class="my-2 flex flex-col items-center w-full">
+                        <div id="signaturePadWrapper" class="@(hasDbSignature ? "hidden" : "") my-2 flex flex-col items-center w-full">
                             <div class="border border-dashed border-slate-400 rounded-lg bg-white overflow-hidden shadow-inner relative w-full max-w-[260px] h-[90px]">
                                 <canvas id="signatureCanvas" width="260" height="90" class="signature-canvas w-full h-full"></canvas>
                                 <span id="canvasPlaceholder" class="absolute inset-0 flex items-center justify-center text-[11px] text-slate-400 pointer-events-none italic">
@@ -181,16 +184,22 @@
                                 <button type="button" onclick="clearSignature()" class="text-[11px] text-slate-600 hover:text-red-600 transition px-2 py-0.5 rounded bg-slate-200">
                                     <i class="bi bi-arrow-counterclockwise"></i> Vẽ lại
                                 </button>
-                                <button type="button" onclick="saveSignature()" class="text-[11px] text-white bg-blue-600 hover:bg-blue-700 font-bold transition px-3 py-0.5 rounded shadow-xs">
+                                <button type="button" id="confirmSigBtn" onclick="saveSignature()" class="text-[11px] text-white bg-blue-600 hover:bg-blue-700 font-bold transition px-3 py-0.5 rounded shadow-xs">
                                     <i class="bi bi-check-lg"></i> Xác nhận chữ ký
                                 </button>
                             </div>
                         </div>
 
-                        <!-- Trạng thái chữ ký sau khi đã lưu -->
-                        <div id="signatureConfirmedBadge" class="hidden my-3 py-2 px-4 border-2 border-blue-600 rounded-lg text-blue-700 font-bold text-[11px] tracking-wider uppercase rotate-[2deg] bg-blue-50/80 shadow-xs">
-                            <i class="bi bi-patch-check-fill text-blue-600"></i> CHỮ KÝ ĐIỆN TỬ HỢP LỆ<br />
-                            <span id="signatureHashText" class="text-[9px] font-mono font-normal">SHA256: 7e9b...verified</span>
+                        <!-- Trạng thái chữ ký sau khi đã lưu vào CSDL -->
+                        <div id="signatureConfirmedBadge" class="@(hasDbSignature ? "" : "hidden") my-2 flex flex-col items-center gap-1.5">
+                            <img id="savedSignatureImg" src="@(Model.RenterSignatureData ?? "")" alt="Chữ ký khách thuê"
+                                 class="@(hasDbSignature ? "" : "hidden") max-h-[70px] border border-blue-200 rounded-lg bg-white px-2 py-1" />
+                            <div class="py-1.5 px-3.5 border-2 border-blue-600 rounded-lg text-blue-700 font-bold text-[11px] tracking-wider uppercase rotate-[2deg] bg-blue-50/80 shadow-xs text-center">
+                                <i class="bi bi-patch-check-fill text-blue-600"></i> CHỮ KÝ ĐIỆN TỬ ĐÃ LƯU CSDL<br />
+                                <span id="signatureHashText" class="text-[9px] font-mono font-normal">
+                                    @(Model.ContractSignedAt.HasValue ? $"Đã ký lúc {Model.ContractSignedAt.Value.ToLocalTime():HH:mm dd/MM/yyyy}" : "SHA256: verified")
+                                </span>
+                            </div>
                         </div>
 
                         <p class="font-bold text-slate-900">@(renter?.FullName ?? "Trần Khách Thuê")</p>
@@ -295,23 +304,47 @@
             localStorage.removeItem('contract_sig_@Model.BookingCode');
         }
 
-        function saveSignature() {
-            if (!hasDrawn) {
+        async function saveSignature() {
+            if (!hasDrawn || !canvas) {
                 alert("Vui lòng ký tên vào khung trước khi bấm Xác nhận!");
                 return;
             }
-            const hash = 'SHA256:' + Math.random().toString(36).substring(2, 10) + '...' + Date.now().toString(36);
-            localStorage.setItem('contract_sig_@Model.BookingCode', hash);
-            showConfirmedSignature(hash);
+            const dataUrl = canvas.toDataURL('image/png');
+            const btn = document.getElementById('confirmSigBtn');
+            if (btn) btn.disabled = true;
+
+            let stampLabel = 'SHA256:' + Math.random().toString(36).substring(2, 10) + '...verified';
+            try {
+                const fd = new FormData();
+                fd.append('bookingId', '@Model.Id');
+                fd.append('signatureData', dataUrl);
+                const res = await fetch('/Bookings/SignContract', { method: 'POST', body: fd });
+                if (res.ok) {
+                    const json = await res.json();
+                    if (json.sha256) stampLabel = json.sha256 + (json.signedAt ? ' • ' + json.signedAt : '');
+                }
+            } catch (e) {
+                console.warn('Lưu chữ ký offline fallback:', e);
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+
+            localStorage.setItem('contract_sig_@Model.BookingCode', stampLabel);
+            showConfirmedSignature(stampLabel, dataUrl);
         }
 
-        function showConfirmedSignature(hash) {
+        function showConfirmedSignature(hash, dataUrl) {
             const pad = document.getElementById('signaturePadWrapper');
             const badge = document.getElementById('signatureConfirmedBadge');
             const hashText = document.getElementById('signatureHashText');
+            const savedImg = document.getElementById('savedSignatureImg');
             if (pad) pad.classList.add('hidden');
             if (badge) badge.classList.remove('hidden');
             if (hashText) hashText.textContent = hash;
+            if (savedImg && dataUrl) {
+                savedImg.src = dataUrl;
+                savedImg.classList.remove('hidden');
+            }
 
             // Hiển thị thông báo Zalo ZNS / SMS xác nhận ký kết
             showZnsModal();

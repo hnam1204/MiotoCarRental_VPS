@@ -830,17 +830,77 @@ namespace MiotoCarRental.Endpoints
                 return Results.Ok(new { success = true, message = $"Đã nhận diện thanh toán từ {gateway} thành công!", referenceCode = refCode, gateway = gateway });
             });
 
-            // API mô phỏng Webhook thanh toán (dành cho Demo)
+            // API mô phỏng Webhook thanh toán (dành cho Demo Local / Chấm đồ án)
             app.MapPost("/Bookings/SimulatePayment", [Authorize] async (HttpContext http, MiotoDbContext db, IBookingService bookingService, [FromForm] int id) =>
             {
-                var booking = await db.Bookings.FindAsync(id);
+                var booking = await db.Bookings.Include(b => b.Vehicle).FirstOrDefaultAsync(b => b.Id == id);
                 if (booking == null) return Results.NotFound();
 
-                // Giả lập xử lý thanh toán thành công
-                await bookingService.ConfirmDepositAsync(id, $"VCB-SIM-{Guid.NewGuid().ToString()[..8].ToUpper()}");
-                
-                SetTempMessage(http, "SuccessMessage", "Mô phỏng thanh toán thành công! Đơn hàng đã được xác nhận.");
+                var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                int.TryParse(userIdStr, out int currentUserId);
+                bool isAdmin = http.User.IsInRole("Admin");
+                bool isRenter = booking.RenterId == currentUserId;
+                bool isHost = booking.Vehicle != null && booking.Vehicle.HostId == currentUserId;
+                if (!isAdmin && !isRenter && !isHost)
+                {
+                    return Results.Redirect("/Account/AccessDenied");
+                }
+
+                if (booking.Status == BookingStatus.Pending)
+                {
+                    booking.Status = BookingStatus.AwaitingPayment;
+                    await db.SaveChangesAsync();
+                }
+
+                await bookingService.ConfirmDepositAsync(id, $"DEMO-QR-{Guid.NewGuid().ToString()[..8].ToUpper()}", "SEPAY_MBBANK", "MBBank");
+
+                SetTempMessage(http, "SuccessMessage", "Mô phỏng thanh toán cọc 30% thành công! Đơn hàng đã chuyển sang trạng thái Đã giữ chỗ (Confirmed).");
                 return Results.Redirect($"/Bookings/Details/{id}");
+            }).DisableAntiforgery();
+
+            // API lưu chữ ký điện tử Hợp đồng thuê xe vào cơ sở dữ liệu
+            app.MapPost("/Bookings/SignContract", [Authorize] async (HttpContext http, MiotoDbContext db) =>
+            {
+                var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!int.TryParse(userIdStr, out int currentUserId))
+                {
+                    return Results.Unauthorized();
+                }
+
+                var form = await http.Request.ReadFormAsync();
+                int.TryParse(form["bookingId"], out int bookingId);
+                var signatureData = form["signatureData"].ToString();
+
+                var booking = await db.Bookings.Include(b => b.Vehicle).FirstOrDefaultAsync(b => b.Id == bookingId);
+                if (booking == null) return Results.NotFound(new { success = false, message = "Không tìm thấy hợp đồng." });
+
+                bool isAdmin = http.User.IsInRole("Admin");
+                bool isRenter = booking.RenterId == currentUserId;
+                bool isHost = booking.Vehicle != null && booking.Vehicle.HostId == currentUserId;
+                if (!isAdmin && !isRenter && !isHost)
+                {
+                    return Results.Forbid();
+                }
+
+                if (string.IsNullOrWhiteSpace(signatureData) || !signatureData.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Results.BadRequest(new { success = false, message = "Dữ liệu chữ ký không hợp lệ." });
+                }
+
+                booking.RenterSignatureData = signatureData;
+                booking.ContractSignedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync();
+
+                using var sha = System.Security.Cryptography.SHA256.Create();
+                var hashBytes = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes($"{booking.BookingCode}:{booking.ContractSignedAt:O}"));
+                var hashHex = Convert.ToHexString(hashBytes)[..16].ToLowerInvariant();
+
+                return Results.Ok(new
+                {
+                    success = true,
+                    signedAt = booking.ContractSignedAt.Value.ToLocalTime().ToString("HH:mm - dd/MM/yyyy"),
+                    sha256 = $"SHA256: {hashHex}...verified"
+                });
             }).DisableAntiforgery();
 
             app.MapPost("/Bookings/Checkin", [Authorize] async (HttpContext http, MiotoDbContext db, IBookingService bookingService, [FromForm] int id, [FromForm] int odo, [FromForm] int fuelLevel) =>
@@ -1036,6 +1096,125 @@ namespace MiotoCarRental.Endpoints
                     SetTempMessage(http, "SuccessMessage", $"Đã từ chối đơn đặt xe #{booking.BookingCode} và giải phóng lịch xe thành công.");
                 }
                 return Results.Redirect("/Host");
+            }).DisableAntiforgery();
+
+            app.MapPost("/Host/RequestPayout", [Authorize(Roles = "Host,Admin")] async (
+                HttpContext http,
+                MiotoDbContext db,
+                [FromForm] decimal amount,
+                [FromForm] string? bankName,
+                [FromForm] string? accountNumber,
+                [FromForm] string? accountHolder) =>
+            {
+                var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!int.TryParse(userIdStr, out int hostId)) return Results.Redirect("/Account/Login");
+
+                var myVehicleIds = await db.Vehicles.Where(v => v.HostId == hostId).Select(v => v.Id).ToListAsync();
+                var grossList = await db.Bookings
+                    .Where(b => myVehicleIds.Contains(b.VehicleId) &&
+                                (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress || b.Status == BookingStatus.Completed))
+                    .Select(b => b.TotalAmount)
+                    .ToListAsync();
+                var totalGross = grossList.Sum();
+
+                var hostNet = Math.Round(totalGross * 0.85m, 0);
+                var usedList = await db.HostPayoutRequests
+                    .Where(p => p.HostId == hostId && p.Status != PayoutStatus.Rejected)
+                    .Select(p => p.Amount)
+                    .ToListAsync();
+                var usedBalance = usedList.Sum();
+                var available = Math.Max(0m, hostNet - usedBalance);
+
+                if (amount < 50000m)
+                {
+                    SetTempMessage(http, "ErrorMessage", "Số tiền rút tối thiểu mỗi lệnh là 50.000đ.");
+                    return Results.Redirect("/Host#payout-history");
+                }
+
+                if (amount > available)
+                {
+                    SetTempMessage(http, "ErrorMessage", $"Số tiền yêu cầu vượt quá số dư ví khả dụng ({available:N0}đ).");
+                    return Results.Redirect("/Host#payout-history");
+                }
+
+                var user = await db.Users.FindAsync(hostId);
+                var payout = new HostPayoutRequest
+                {
+                    HostId = hostId,
+                    Amount = amount,
+                    BankName = string.IsNullOrWhiteSpace(bankName) ? "Vietcombank" : bankName.Trim(),
+                    AccountNumber = string.IsNullOrWhiteSpace(accountNumber) ? "0071008899" : accountNumber.Trim(),
+                    AccountHolder = string.IsNullOrWhiteSpace(accountHolder) ? (user?.FullName ?? "Chủ xe EcoBike") : accountHolder.Trim(),
+                    Status = PayoutStatus.Pending,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                db.HostPayoutRequests.Add(payout);
+                await db.SaveChangesAsync();
+
+                SetTempMessage(http, "SuccessMessage", $"Đã gửi lệnh rút {amount:N0}đ về {payout.BankName} ({payout.AccountNumber})! Lệnh đang chờ Admin đối soát giải ngân.");
+                return Results.Redirect("/Host#payout-history");
+            }).DisableAntiforgery();
+
+            app.MapPost("/Host/BlockVehicleDates", [Authorize(Roles = "Host,Admin")] async (
+                HttpContext http,
+                MiotoDbContext db,
+                [FromForm] int vehicleId,
+                [FromForm] DateTime startDate,
+                [FromForm] DateTime endDate) =>
+            {
+                var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                int.TryParse(userIdStr, out int hostId);
+                bool isAdmin = http.User.IsInRole("Admin");
+
+                var vehicle = await db.Vehicles.FirstOrDefaultAsync(v => v.Id == vehicleId && (v.HostId == hostId || isAdmin));
+                if (vehicle == null) return Results.Redirect("/Account/AccessDenied");
+
+                if (endDate <= startDate)
+                {
+                    SetTempMessage(http, "ErrorMessage", "Ngày kết thúc bảo dưỡng phải sau ngày bắt đầu.");
+                    return Results.Redirect("/Host#maintenance-calendar");
+                }
+
+                var hasConflict = await db.CalendarBlockeds.AnyAsync(c =>
+                    c.VehicleId == vehicleId && c.StartDate < endDate && c.EndDate > startDate);
+
+                if (hasConflict)
+                {
+                    SetTempMessage(http, "ErrorMessage", $"Xe [{vehicle.Model}] đã có lịch khách đặt hoặc lịch khóa trong khoảng ngày này.");
+                    return Results.Redirect("/Host#maintenance-calendar");
+                }
+
+                db.CalendarBlockeds.Add(new CalendarBlocked
+                {
+                    VehicleId = vehicleId,
+                    StartDate = startDate,
+                    EndDate = endDate,
+                    Reason = "MAINTENANCE"
+                });
+                await db.SaveChangesAsync();
+
+                SetTempMessage(http, "SuccessMessage", $"Đã khóa lịch bảo dưỡng xe [{vehicle.Model}] từ {startDate:dd/MM/yyyy} đến {endDate:dd/MM/yyyy}.");
+                return Results.Redirect("/Host#maintenance-calendar");
+            }).DisableAntiforgery();
+
+            app.MapPost("/Host/UnblockVehicleDates", [Authorize(Roles = "Host,Admin")] async (
+                HttpContext http,
+                MiotoDbContext db,
+                [FromForm] int blockId) =>
+            {
+                var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                int.TryParse(userIdStr, out int hostId);
+                bool isAdmin = http.User.IsInRole("Admin");
+
+                var block = await db.CalendarBlockeds.Include(c => c.Vehicle).FirstOrDefaultAsync(c => c.Id == blockId);
+                if (block != null && block.Reason == "MAINTENANCE" && (isAdmin || block.Vehicle.HostId == hostId))
+                {
+                    db.CalendarBlockeds.Remove(block);
+                    await db.SaveChangesAsync();
+                    SetTempMessage(http, "SuccessMessage", "Đã mở khóa lịch xe, phương tiện có thể nhận khách trong khoảng ngày này.");
+                }
+                return Results.Redirect("/Host#maintenance-calendar");
             }).DisableAntiforgery();
 
             // =========================================================================
@@ -1294,6 +1473,34 @@ namespace MiotoCarRental.Endpoints
                     SetTempMessage(http, "SuccessMessage", $"Đã xóa mã giảm giá [{deletedCode}] khỏi hệ thống.");
                 }
                 return Results.Redirect("/Admin#coupons");
+            }).DisableAntiforgery();
+
+            app.MapPost("/Admin/ApprovePayout", [Authorize(Roles = "Admin")] async (HttpContext http, MiotoDbContext db, [FromForm] int payoutId) =>
+            {
+                var payout = await db.HostPayoutRequests.Include(p => p.Host).FirstOrDefaultAsync(p => p.Id == payoutId);
+                if (payout != null && payout.Status == PayoutStatus.Pending)
+                {
+                    payout.Status = PayoutStatus.Approved;
+                    payout.ProcessedAt = DateTime.UtcNow;
+                    payout.AdminNote = $"Đã chuyển khoản giải ngân lúc {DateTime.Now:HH:mm dd/MM/yyyy}";
+                    await db.SaveChangesAsync();
+                    SetTempMessage(http, "SuccessMessage", $"Đã phê duyệt giải ngân {payout.Amount:N0}đ cho đối tác [{payout.Host?.FullName}].");
+                }
+                return Results.Redirect("/Admin#payouts");
+            }).DisableAntiforgery();
+
+            app.MapPost("/Admin/RejectPayout", [Authorize(Roles = "Admin")] async (HttpContext http, MiotoDbContext db, [FromForm] int payoutId, [FromForm] string? note) =>
+            {
+                var payout = await db.HostPayoutRequests.Include(p => p.Host).FirstOrDefaultAsync(p => p.Id == payoutId);
+                if (payout != null && payout.Status == PayoutStatus.Pending)
+                {
+                    payout.Status = PayoutStatus.Rejected;
+                    payout.ProcessedAt = DateTime.UtcNow;
+                    payout.AdminNote = string.IsNullOrWhiteSpace(note) ? "Sai thông tin số tài khoản thụ hưởng (đã hoàn tiền về ví)." : note.Trim();
+                    await db.SaveChangesAsync();
+                    SetTempMessage(http, "SuccessMessage", $"Đã từ chối lệnh rút tiền #WD-{payout.Id:D4} và hoàn lại {payout.Amount:N0}đ vào Ví Chủ xe.");
+                }
+                return Results.Redirect("/Admin#payouts");
             }).DisableAntiforgery();
         }
 

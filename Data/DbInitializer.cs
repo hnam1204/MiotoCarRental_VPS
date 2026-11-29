@@ -15,6 +15,10 @@ namespace MiotoCarRental.Data
             try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN PaymentTransactionId TEXT;"); } catch { }
             try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN PaymentBankCode TEXT;"); } catch { }
             try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN DepositPaidAt TEXT;"); } catch { }
+            try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN DeliveryAddress TEXT;"); } catch { }
+            try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN CustomerNote TEXT;"); } catch { }
+            try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN RenterSignatureData TEXT;"); } catch { }
+            try { context.Database.ExecuteSqlRaw("ALTER TABLE Bookings ADD COLUMN ContractSignedAt TEXT;"); } catch { }
 
             // Tự động khởi tạo bảng DiscountCoupons nếu file mioto.db đã tồn tại từ phiên bản trước
             try
@@ -36,6 +40,26 @@ namespace MiotoCarRental.Data
                         CreatedAt TEXT NOT NULL
                     );
                     CREATE UNIQUE INDEX IF NOT EXISTS IX_DiscountCoupons_Code ON DiscountCoupons (Code);
+                ");
+            }
+            catch { }
+
+            try
+            {
+                context.Database.ExecuteSqlRaw(@"
+                    CREATE TABLE IF NOT EXISTS HostPayoutRequests (
+                        Id INTEGER NOT NULL CONSTRAINT PK_HostPayoutRequests PRIMARY KEY AUTOINCREMENT,
+                        HostId INTEGER NOT NULL,
+                        Amount TEXT NOT NULL DEFAULT '0',
+                        BankName TEXT NOT NULL DEFAULT 'Vietcombank',
+                        AccountNumber TEXT NOT NULL DEFAULT '',
+                        AccountHolder TEXT NOT NULL DEFAULT '',
+                        Status TEXT NOT NULL DEFAULT 'Pending',
+                        AdminNote TEXT NULL,
+                        CreatedAt TEXT NOT NULL,
+                        ProcessedAt TEXT NULL,
+                        CONSTRAINT FK_HostPayoutRequests_Users_HostId FOREIGN KEY (HostId) REFERENCES Users (Id) ON DELETE CASCADE
+                    );
                 ");
             }
             catch { }

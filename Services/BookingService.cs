@@ -46,6 +46,11 @@ namespace MiotoCarRental.Services
                 return (false, "Thời gian trả xe phải sau thời gian nhận xe.", null);
             }
 
+            if (model.NeedsDelivery && string.IsNullOrWhiteSpace(model.DeliveryAddress))
+            {
+                return (false, "Vui lòng nhập địa chỉ giao xe tận nơi khi chọn dịch vụ giao xe.", null);
+            }
+
             var vehicle = await _context.Vehicles.FindAsync(model.VehicleId);
             if (vehicle == null || vehicle.Status != VehicleStatus.Active)
             {
@@ -91,6 +96,8 @@ namespace MiotoCarRental.Services
                 DeliveryFee = deliveryFee,
                 TotalAmount = totalAmount,
                 DepositAmount = depositAmount,
+                DeliveryAddress = model.NeedsDelivery ? model.DeliveryAddress?.Trim() : null,
+                CustomerNote = string.IsNullOrWhiteSpace(model.Note) ? null : model.Note.Trim(),
                 Status = vehicle.InstantBooking ? BookingStatus.AwaitingPayment : BookingStatus.Pending
             };
 

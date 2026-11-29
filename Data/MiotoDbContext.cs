@@ -16,6 +16,7 @@ namespace MiotoCarRental.Data
         public DbSet<Booking> Bookings => Set<Booking>();
         public DbSet<Review> Reviews => Set<Review>();
         public DbSet<DiscountCoupon> DiscountCoupons => Set<DiscountCoupon>();
+        public DbSet<HostPayoutRequest> HostPayoutRequests => Set<HostPayoutRequest>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -83,6 +84,17 @@ namespace MiotoCarRental.Data
             {
                 entity.HasKey(c => c.Id);
                 entity.HasIndex(c => c.Code).IsUnique();
+            });
+
+            // HostPayoutRequest configuration
+            modelBuilder.Entity<HostPayoutRequest>(entity =>
+            {
+                entity.HasKey(p => p.Id);
+                entity.Property(p => p.Status).HasConversion<string>();
+                entity.HasOne(p => p.Host)
+                      .WithMany()
+                      .HasForeignKey(p => p.HostId)
+                      .OnDelete(DeleteBehavior.Cascade);
             });
         }
     }

@@ -53,10 +53,14 @@ namespace MiotoCarRental.Models.Entities
         public string? CheckoutPhotos { get; set; }
         public DateTime? CheckoutTime { get; set; }
 
-        // Phụ phí phát sinh
+        // Phụ phí phát sinh & Ghi chú giao xe / Chữ ký điện tử
         public decimal ExtraKmFee { get; set; } = 0;
         public decimal ExtraOtherFee { get; set; } = 0;
         public string? CancellationReason { get; set; }
+        public string? DeliveryAddress { get; set; }
+        public string? CustomerNote { get; set; }
+        public string? RenterSignatureData { get; set; }
+        public DateTime? ContractSignedAt { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

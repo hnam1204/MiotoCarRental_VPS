@@ -2,13 +2,12 @@
 @model MiotoCarRental.ViewModels.HostDashboardViewModel
 @using MiotoCarRental.Models.Entities
 @{
-    ViewData["Title"] = "Kênh Đối tác Chủ xe - EcoBike Host";
+    ViewData["Title"] = "Kênh Đối tác Chủ xe";
     var cars = Model.MyVehicles;
     var incomingBookings = Model.IncomingBookings;
-    var totalGrossRevenue = incomingBookings
-        .Where(b => b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed || b.Status == BookingStatus.InProgress)
-        .Sum(b => b.TotalAmount);
-    var hostNetEarnings = totalGrossRevenue * 0.85m;
+    var totalGrossRevenue = Model.TotalRevenue;
+    var hostNetEarnings = Model.HostNetEarnings;
+    var availableWallet = Model.AvailableWalletBalance;
     var platformFeeTotal = totalGrossRevenue * 0.15m;
     var pendingCount = incomingBookings.Count(b => b.Status == BookingStatus.Pending || b.Status == BookingStatus.AwaitingPayment);
     var activeCount = incomingBookings.Count(b => b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress);
@@ -40,8 +39,10 @@
                 <div class="text-xs text-slate-500 font-semibold flex items-center gap-1.5">
                     <i class="bi bi-wallet2 text-emerald-600"></i> Số dư Ví Chủ xe khả dụng (85%)
                 </div>
-                <div class="text-2xl font-extrabold text-emerald-600 mt-1">@hostNetEarnings.ToString("N0")đ</div>
-                <div class="text-[11px] text-slate-500 mt-0.5">Ngân hàng nhận: <strong class="text-slate-800">Vietcombank •••• 8899</strong></div>
+                <div class="text-2xl font-extrabold text-emerald-600 mt-1">@availableWallet.ToString("N0")đ</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">
+                    Đã rút / Chờ duyệt: <strong class="text-slate-800">@Model.WithdrawnOrPendingAmount.ToString("N0")đ</strong>
+                </div>
             </div>
             <div class="flex sm:flex-col gap-2 shrink-0">
                 <button type="button" onclick="document.getElementById('payoutModal').classList.remove('hidden')"
@@ -209,10 +210,16 @@
     <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
             <a href="#incoming-bookings" class="px-3.5 py-2 rounded-lg bg-slate-900 text-white">
-                1. Đơn khách đặt &amp; Nghiệm thu (@incomingBookings.Count)
+                1. Đơn khách đặt (@incomingBookings.Count)
             </a>
             <a href="#my-vehicles" class="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
-                2. Đội xe máy điện của tôi (@cars.Count)
+                2. Đội xe của tôi (@cars.Count)
+            </a>
+            <a href="#maintenance-calendar" class="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                3. Lịch bảo dưỡng (@Model.MaintenanceBlocks.Count)
+            </a>
+            <a href="#payout-history" class="px-3.5 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
+                4. Sổ cái rút tiền (@Model.PayoutHistory.Count)
             </a>
         </div>
         <div class="relative w-full sm:w-72">
@@ -444,9 +451,148 @@
             </div>
         }
     </div>
+
+    <!-- 3. Khóa lịch bảo dưỡng phương tiện chủ động -->
+    <div id="maintenance-calendar" class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden scroll-mt-24">
+        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/60">
+            <h2 class="text-base font-bold text-slate-900">3. Chủ động Khóa lịch Bảo dưỡng / Bận cá nhân</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Khóa tạm khoảng ngày bận để khách không đặt trùng mà không cần tắt toàn bộ xe</p>
+        </div>
+
+        <div class="p-6 space-y-5">
+            @if (cars.Any())
+            {
+                <form action="/Host/BlockVehicleDates" method="post" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Chọn phương tiện</label>
+                        <select name="vehicleId" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold">
+                            @foreach (var c in cars)
+                            {
+                                <option value="@c.Id">@c.Brand @c.Model (@c.LicensePlate)</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Từ ngày</label>
+                        <input type="date" name="startDate" value="@DateTime.Today.AddDays(5).ToString("yyyy-MM-dd")" required
+                               class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Đến ngày</label>
+                        <input type="date" name="endDate" value="@DateTime.Today.AddDays(7).ToString("yyyy-MM-dd")" required
+                               class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold" />
+                    </div>
+                    <div>
+                        <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2 px-4 rounded-lg transition flex items-center justify-center gap-1.5 h-[36px]">
+                            <i class="bi bi-calendar-lock"></i> Khóa lịch ngày này
+                        </button>
+                    </div>
+                </form>
+            }
+
+            @if (!Model.MaintenanceBlocks.Any())
+            {
+                <p class="text-xs text-slate-400 italic">Chưa có lịch khóa bảo dưỡng nào sắp tới.</p>
+            }
+            else
+            {
+                <div class="flex flex-wrap gap-2.5">
+                    @foreach (var mb in Model.MaintenanceBlocks)
+                    {
+                        <div class="inline-flex items-center gap-2.5 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2 text-xs">
+                            <div>
+                                <strong class="text-slate-900">@mb.Vehicle?.Model (@mb.Vehicle?.LicensePlate)</strong>
+                                <span class="text-amber-800 block text-[11px]">@mb.StartDate.ToString("dd/MM/yyyy") &rarr; @mb.EndDate.ToString("dd/MM/yyyy")</span>
+                            </div>
+                            <form action="/Host/UnblockVehicleDates" method="post" class="inline">
+                                <input type="hidden" name="blockId" value="@mb.Id" />
+                                <button type="submit" class="text-rose-600 hover:text-rose-800 font-bold text-xs px-2 py-1 rounded bg-white border border-rose-200" title="Mở khóa lịch">
+                                    Mở lại
+                                </button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- 4. Lịch sử Rút doanh thu Chủ xe (Lưu CSDL) -->
+    <div id="payout-history" class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden scroll-mt-24">
+        <div class="px-6 py-4 border-b border-slate-200 bg-emerald-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+                <h2 class="text-base font-bold text-slate-900">4. Sổ cái Đối soát &amp; Lịch sử Rút Doanh thu</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Toàn bộ lệnh rút tiền được lưu trữ trong CSDL và đối soát trực tiếp với Quản trị viên</p>
+            </div>
+            <button type="button" onclick="document.getElementById('payoutModal').classList.remove('hidden')"
+                    class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition self-start sm:self-auto">
+                + Tạo lệnh rút doanh thu
+            </button>
+        </div>
+
+        @if (!Model.PayoutHistory.Any())
+        {
+            <div class="p-8 text-center text-xs text-slate-500">
+                Chưa có lệnh rút tiền nào. Số dư khả dụng hiện tại của bạn là <strong class="text-emerald-700">@availableWallet.ToString("N0")đ</strong>.
+            </div>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
+                            <th class="py-3 px-6">Mã lệnh &amp; Thời gian</th>
+                            <th class="py-3 px-4">Tài khoản thụ hưởng</th>
+                            <th class="py-3 px-4">Số tiền rút</th>
+                            <th class="py-3 px-4">Trạng thái giải ngân</th>
+                            <th class="py-3 px-6">Ghi chú đối soát</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                        @foreach (var p in Model.PayoutHistory)
+                        {
+                            <tr>
+                                <td class="py-3 px-6">
+                                    <span class="font-mono font-bold text-slate-800">#WD-@p.Id.ToString("D4")</span>
+                                    <div class="text-[11px] text-slate-400">@p.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                                </td>
+                                <td class="py-3 px-4 text-xs">
+                                    <div class="font-bold text-slate-800">@p.BankName &bull; <span class="font-mono">@p.AccountNumber</span></div>
+                                    <div class="text-slate-500 uppercase">@p.AccountHolder</div>
+                                </td>
+                                <td class="py-3 px-4 font-black text-emerald-700 whitespace-nowrap">@p.Amount.ToString("N0")đ</td>
+                                <td class="py-3 px-4">
+                                    @switch (p.Status)
+                                    {
+                                        case PayoutStatus.Approved:
+                                            <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                                                <i class="bi bi-check-circle-fill"></i> Đã giải ngân
+                                            </span>
+                                            break;
+                                        case PayoutStatus.Rejected:
+                                            <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
+                                                Từ chối (Hoàn ví)
+                                            </span>
+                                            break;
+                                        default:
+                                            <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                                                <i class="bi bi-hourglass-split"></i> Chờ Admin duyệt
+                                            </span>
+                                            break;
+                                    }
+                                </td>
+                                <td class="py-3 px-6 text-xs text-slate-500">@(p.AdminNote ?? "Đang xử lý lệnh chuyển khoản 24/7")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
 </div>
 
-<!-- Host Payout Request Modal -->
+<!-- Host Payout Request Modal (Lưu thực vào CSDL) -->
 <div id="payoutModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -457,33 +603,49 @@
         </div>
 
         <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs space-y-1">
-            <div class="text-emerald-800 font-medium">Số dư khả dụng sau phí sàn (85%):</div>
-            <div class="text-2xl font-bold text-emerald-700">@hostNetEarnings.ToString("N0")đ</div>
+            <div class="text-emerald-800 font-medium">Số dư khả dụng có thể rút (85%):</div>
+            <div class="text-2xl font-bold text-emerald-700">@availableWallet.ToString("N0")đ</div>
         </div>
 
-        <div class="space-y-3 text-xs">
-            <div>
-                <label class="block font-semibold text-slate-700 mb-1">Ngân hàng thụ hưởng</label>
-                <input type="text" readonly value="Vietcombank - STK: 0071008899 - Chủ xe EcoBike" class="w-full bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 text-slate-700 font-medium" />
+        <form action="/Host/RequestPayout" method="post" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Ngân hàng nhận</label>
+                    <select name="bankName" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold">
+                        <option value="Vietcombank">Vietcombank</option>
+                        <option value="MBBank">MBBank</option>
+                        <option value="Techcombank">Techcombank</option>
+                        <option value="VPBank">VPBank</option>
+                        <option value="BIDV">BIDV</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Số tài khoản</label>
+                    <input type="text" name="accountNumber" value="0071008899" required
+                           class="w-full font-mono bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-bold" />
+                </div>
             </div>
             <div>
-                <label class="block font-semibold text-slate-700 mb-1">Số tiền muốn rút (VNĐ)</label>
-                <input type="number" value="@((long)hostNetEarnings)" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-bold" />
+                <label class="block font-semibold text-slate-700 mb-1">Tên chủ tài khoản</label>
+                <input type="text" name="accountHolder" value="@(User.Identity?.Name ?? "NGUYEN VAN CHU XE")" required
+                       class="w-full uppercase bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold" />
             </div>
-        </div>
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Số tiền muốn rút (tối thiểu 50.000đ)</label>
+                <input type="number" name="amount" min="50000" max="@((long)Math.Max(50000, availableWallet))" step="10000" value="@((long)availableWallet)" required
+                       class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-emerald-700 font-black text-sm" />
+            </div>
 
-        <div id="payoutSuccessMsg" class="hidden bg-emerald-600 text-white text-xs font-semibold p-3 rounded-lg text-center">
-            Đã gửi lệnh rút tiền thành công! Tiền sẽ về tài khoản trong 15 phút.
-        </div>
-
-        <div class="flex items-center justify-end gap-2 pt-2">
-            <button type="button" onclick="document.getElementById('payoutModal').classList.add('hidden')" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                Đóng
-            </button>
-            <button type="button" onclick="submitPayoutDemo()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white">
-                Xác nhận rút tiền
-            </button>
-        </div>
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="document.getElementById('payoutModal').classList.add('hidden')" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                    Đóng
+                </button>
+                <button type="submit" @(availableWallet < 50000 ? "disabled" : "")
+                        class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold text-white shadow-xs">
+                    <i class="bi bi-send-check mr-1"></i> Gửi lệnh rút tiền
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 

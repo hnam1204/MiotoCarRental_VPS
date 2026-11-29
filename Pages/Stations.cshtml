@@ -803,4 +803,21 @@
             }
         });
     }
+
+    // Tự động gắn nút "Thuê xe gần trạm" cho tất cả 11 thẻ trạm sạc & đổi pin
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.station-card').forEach(card => {
+            const rawCity = card.getAttribute('data-city') || '';
+            const mappedCity = rawCity === 'TP.HCM' ? 'TP. Hồ Chí Minh' : rawCity;
+            const actionRow = card.querySelector('.flex.gap-2.pt-1');
+            if (actionRow && mappedCity) {
+                const rentLink = document.createElement('a');
+                rentLink.href = '/Vehicles?City=' + encodeURIComponent(mappedCity);
+                rentLink.className = 'px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs rounded-xl transition whitespace-nowrap flex items-center gap-1';
+                rentLink.innerHTML = '<i class="bi bi-bicycle"></i> Thuê xe';
+                rentLink.title = 'Xem các xe máy điện sẵn sàng tại ' + mappedCity;
+                actionRow.appendChild(rentLink);
+            }
+        });
+    });
 </script>

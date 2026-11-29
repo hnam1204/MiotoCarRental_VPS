@@ -1,23 +1,29 @@
 @page "/Bookings/MyBookings"
 @model MiotoCarRental.ViewModels.MyBookingsPageModel
 @using MiotoCarRental.Models.Entities
+@using MiotoCarRental.Helpers
 @{
-    var Model = this.Model.Bookings;
+    var bookings = this.Model.Bookings;
     ViewData["Title"] = "Chuyến đi của tôi";
+
+    int waitingCount = bookings.Count(b => b.Status == BookingStatus.Pending || b.Status == BookingStatus.AwaitingPayment);
+    int activeCount = bookings.Count(b => b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress);
+    int completedCount = bookings.Count(b => b.Status == BookingStatus.Completed);
+    int cancelledCount = bookings.Count(b => b.Status == BookingStatus.Cancelled);
 }
 
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-    <div class="flex items-center justify-between mb-8">
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="text-3xl font-black text-gray-900">Chuyến đi của tôi</h1>
-            <p class="text-xs text-gray-500 mt-1">Lịch sử đặt thuê xe tự lái và trạng thái hành trình</p>
+            <p class="text-xs text-gray-500 mt-1">Theo dõi trạng thái đặt cọc, ký hợp đồng điện tử và lịch sử thuê xe máy điện</p>
         </div>
-        <a href="/Vehicles" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-5 py-3 rounded-2xl shadow-md transition">
-            <i class="bi bi-plus-lg mr-1"></i> Thuê thêm xe khác
+        <a href="/Vehicles" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-5 py-3 rounded-2xl shadow-md transition whitespace-nowrap inline-flex items-center gap-1.5">
+            <i class="bi bi-plus-lg"></i> Thuê thêm xe khác
         </a>
     </div>
 
-    @if (!Model.Any())
+    @if (!bookings.Any())
     {
         <div class="bg-white rounded-3xl p-12 text-center border border-gray-100 shadow-sm">
             <i class="bi bi-calendar-x text-5xl text-gray-300"></i>
@@ -30,15 +36,54 @@
     }
     else
     {
-        <div class="space-y-4">
-            @foreach (var b in Model)
+        <!-- Thanh Tab Lọc Trạng Thái & Tìm Kiếm Mã Đơn -->
+        <div class="bg-white rounded-2xl p-3 sm:p-4 border border-gray-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <button type="button" onclick="filterMyBookings('all', this)"
+                        class="mybooking-tab-btn px-3.5 py-2 rounded-xl font-bold bg-emerald-600 text-white transition whitespace-nowrap">
+                    Tất cả (@bookings.Count)
+                </button>
+                <button type="button" onclick="filterMyBookings('waiting', this)"
+                        class="mybooking-tab-btn px-3.5 py-2 rounded-xl font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">
+                    Chờ đặt cọc (@waitingCount)
+                </button>
+                <button type="button" onclick="filterMyBookings('active', this)"
+                        class="mybooking-tab-btn px-3.5 py-2 rounded-xl font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">
+                    Đang giữ chỗ / Đi (@activeCount)
+                </button>
+                <button type="button" onclick="filterMyBookings('completed', this)"
+                        class="mybooking-tab-btn px-3.5 py-2 rounded-xl font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">
+                    Hoàn thành (@completedCount)
+                </button>
+                <button type="button" onclick="filterMyBookings('cancelled', this)"
+                        class="mybooking-tab-btn px-3.5 py-2 rounded-xl font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap">
+                    Đã hủy (@cancelledCount)
+                </button>
+            </div>
+
+            <div class="relative w-full lg:w-64">
+                <i class="bi bi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                <input type="text" id="myBookingSearchInput" oninput="applyMyBookingsFilter()"
+                       placeholder="Tìm mã đơn (#EB-...) hoặc tên xe..."
+                       class="w-full bg-gray-50 border border-gray-200 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold text-gray-800 focus:outline-none focus:border-emerald-600 focus:bg-white" />
+            </div>
+        </div>
+
+        <div class="space-y-4" id="myBookingsList">
+            @foreach (var b in bookings)
             {
-                <div class="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-                    <div class="flex items-center gap-5">
-                        <img src="@b.Vehicle.ThumbnailUrl" class="w-24 h-20 object-cover rounded-2xl" />
-                        <div>
-                            <div class="flex items-center gap-2 mb-1">
-                                <span class="font-mono text-xs font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-lg flex items-center gap-1.5 border border-gray-200">
+                var statusGroup = (b.Status == BookingStatus.Pending || b.Status == BookingStatus.AwaitingPayment) ? "waiting"
+                    : (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress) ? "active"
+                    : (b.Status == BookingStatus.Completed) ? "completed" : "cancelled";
+
+                <div data-status-group="@statusGroup"
+                     class="mybooking-item bg-white rounded-3xl p-5 sm:p-6 border border-gray-100 shadow-sm hover:shadow-md transition flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
+                    <div class="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
+                        <img src="@EcoBikeImageHelper.GetVehicleThumbnail(b.Vehicle?.Model, b.Vehicle?.ThumbnailUrl)"
+                             alt="@b.Vehicle?.Model" class="w-24 h-20 object-cover rounded-2xl shrink-0 border border-gray-100" />
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                                <span class="font-mono text-xs font-bold text-gray-600 bg-gray-100 px-2.5 py-0.5 rounded-lg inline-flex items-center gap-1.5 border border-gray-200 whitespace-nowrap">
                                     #@b.BookingCode
                                     <button type="button" onclick="copyBookingCode('@b.BookingCode', this)" class="text-gray-400 hover:text-emerald-600 transition" title="Sao chép mã đơn">
                                         <i class="bi bi-copy text-[10px]"></i>
@@ -48,27 +93,33 @@
                                 {
                                     case BookingStatus.AwaitingPayment:
                                     case BookingStatus.Pending:
-                                        <span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Chờ thanh toán cọc</span>
+                                        <span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap">Chờ thanh toán cọc</span>
                                         break;
                                     case BookingStatus.Confirmed:
-                                        <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Đã cọc (Chờ nhận xe)</span>
+                                        <span class="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap">Đã cọc (Chờ nhận xe)</span>
                                         break;
                                     case BookingStatus.InProgress:
-                                        <span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Đang đi</span>
+                                        <span class="bg-blue-100 text-blue-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap">Đang trong hành trình</span>
                                         break;
                                     case BookingStatus.Completed:
-                                        <span class="bg-gray-100 text-gray-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Hoàn thành</span>
+                                        <span class="bg-slate-100 text-slate-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap">Đã hoàn thành</span>
                                         break;
                                     case BookingStatus.Cancelled:
-                                        <span class="bg-red-100 text-red-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
-                                            <i class="bi bi-x-circle-fill text-red-600"></i> Đã hủy / Bị từ chối
+                                        <span class="bg-red-100 text-red-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap">
+                                            <i class="bi bi-x-circle-fill text-red-600"></i> Đã hủy
                                         </span>
                                         break;
                                 }
+                                @if (!string.IsNullOrWhiteSpace(b.RenterSignatureData))
+                                {
+                                    <span class="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
+                                        <i class="bi bi-pen-fill"></i> Đã ký HĐ
+                                    </span>
+                                }
                             </div>
-                            <h3 class="text-lg font-black text-gray-900">@b.Vehicle.Brand @b.Vehicle.Model</h3>
+                            <h3 class="text-base sm:text-lg font-black text-gray-900 truncate">@b.Vehicle?.Brand @b.Vehicle?.Model</h3>
                             <p class="text-xs text-gray-500 mt-0.5">
-                                <i class="bi bi-calendar-event text-emerald-600"></i> @b.StartTime.ToString("dd/MM/yyyy") - @b.EndTime.ToString("dd/MM/yyyy") (@b.TotalDays ngày)
+                                <i class="bi bi-calendar-event text-emerald-600"></i> @b.StartTime.ToString("dd/MM/yyyy HH:mm") &rarr; @b.EndTime.ToString("dd/MM/yyyy HH:mm") (@b.TotalDays ngày)
                             </p>
                             @if (b.Status == BookingStatus.Cancelled && !string.IsNullOrWhiteSpace(b.CancellationReason))
                             {
@@ -79,14 +130,29 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center justify-between w-full md:w-auto md:gap-8 pt-4 md:pt-0 border-t md:border-t-0 border-gray-100">
-                        <div class="text-left md:text-right">
-                            <span class="text-xs text-gray-400 block font-semibold">Tổng tiền:</span>
-                            <span class="text-lg font-black text-emerald-600">@((b.TotalAmount + b.ExtraKmFee).ToString("N0")) đ</span>
+                    <div class="flex flex-wrap sm:flex-nowrap items-center justify-between w-full lg:w-auto gap-4 pt-3 lg:pt-0 border-t lg:border-t-0 border-gray-100 shrink-0">
+                        <div class="text-left lg:text-right">
+                            <span class="text-[11px] text-gray-400 block font-semibold whitespace-nowrap">Tổng giá trị:</span>
+                            <span class="text-lg font-black text-emerald-600 whitespace-nowrap">@((b.TotalAmount + b.ExtraKmFee).ToString("N0")) đ</span>
                         </div>
-                        <a href="/Bookings/Details/@b.Id" class="bg-gray-900 hover:bg-emerald-600 text-white text-xs font-bold px-5 py-3 rounded-2xl transition">
-                            Chi tiết chuyến
-                        </a>
+
+                        <div class="flex items-center gap-2 shrink-0">
+                            @if (b.Status == BookingStatus.Pending || b.Status == BookingStatus.AwaitingPayment)
+                            {
+                                <a href="/Bookings/Details/@b.Id" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition whitespace-nowrap shadow-xs">
+                                    <i class="bi bi-qr-code-scan mr-1"></i> Đặt cọc 30%
+                                </a>
+                            }
+                            else if (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress)
+                            {
+                                <a href="/Bookings/Contract/@b.Id" target="_blank" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold px-3.5 py-2.5 rounded-xl transition whitespace-nowrap">
+                                    <i class="bi bi-file-earmark-check mr-1"></i> Hợp đồng
+                                </a>
+                            }
+                            <a href="/Bookings/Details/@b.Id" class="bg-gray-900 hover:bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition whitespace-nowrap">
+                                Chi tiết chuyến
+                            </a>
+                        </div>
                     </div>
                 </div>
             }
@@ -96,6 +162,30 @@
 
 @section Scripts {
     <script>
+        let currentMyBookingStatus = 'all';
+
+        function filterMyBookings(status, btn) {
+            currentMyBookingStatus = status;
+            document.querySelectorAll('.mybooking-tab-btn').forEach(b => {
+                b.className = 'mybooking-tab-btn px-3.5 py-2 rounded-xl font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition whitespace-nowrap';
+            });
+            if (btn) {
+                btn.className = 'mybooking-tab-btn px-3.5 py-2 rounded-xl font-bold bg-emerald-600 text-white transition whitespace-nowrap';
+            }
+            applyMyBookingsFilter();
+        }
+
+        function applyMyBookingsFilter() {
+            const q = (document.getElementById('myBookingSearchInput')?.value || '').toLowerCase().trim();
+            document.querySelectorAll('.mybooking-item').forEach(item => {
+                const grp = item.getAttribute('data-status-group') || '';
+                const txt = item.innerText.toLowerCase();
+                const matchTab = (currentMyBookingStatus === 'all' || grp === currentMyBookingStatus);
+                const matchSearch = (!q || txt.includes(q));
+                item.style.display = (matchTab && matchSearch) ? '' : 'none';
+            });
+        }
+
         function copyBookingCode(code, btn) {
             if (navigator.clipboard && window.isSecureContext) {
                 navigator.clipboard.writeText(code);
@@ -118,20 +208,6 @@
                     setTimeout(() => icon.className = 'bi bi-copy text-[10px]', 2000);
                 }
             }
-
-            const toast = document.createElement('div');
-            toast.className = 'fixed top-20 right-4 sm:right-6 z-50 bg-gray-950/90 backdrop-blur-md text-white text-xs font-bold px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2 border border-emerald-500/40 transform translate-y-[-10px] opacity-0 transition-all duration-300';
-            toast.innerHTML = `<i class="bi bi-check-circle-fill text-emerald-400 text-sm"></i> <span>Đã sao chép mã đơn: ${code}</span>`;
-            document.body.appendChild(toast);
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-y-[-10px]', 'opacity-0');
-                toast.classList.add('translate-y-0', 'opacity-100');
-            });
-            setTimeout(() => {
-                toast.classList.remove('translate-y-0', 'opacity-100');
-                toast.classList.add('translate-y-[-10px]', 'opacity-0');
-                setTimeout(() => toast.remove(), 350);
-            }, 2500);
         }
     </script>
 }

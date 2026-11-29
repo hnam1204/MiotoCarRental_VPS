@@ -975,6 +975,156 @@ public sealed class SecurityAndBookingTests : IDisposable
         Assert.Equal(12, search.FleetTotalCount);
     }
 
+    [Fact]
+    public async Task VehicleSearch_SupportsSortingByPriceDesc_AndBatteryRangeDesc()
+    {
+        using var conn = new SqliteConnection("Data Source=:memory:");
+        conn.Open();
+        var options = new DbContextOptionsBuilder<MiotoDbContext>().UseSqlite(conn).Options;
+        using var testDb = new MiotoDbContext(options);
+        testDb.Database.EnsureCreated();
+        DbInitializer.Initialize(testDb);
+
+        var sortPriceDesc = new VehicleSearchViewModel(testDb) { SortBy = "price_desc" };
+        await sortPriceDesc.OnGetAsync();
+        Assert.True(sortPriceDesc.Results.First().PricePerDay >= sortPriceDesc.Results.Last().PricePerDay);
+
+        var sortRangeDesc = new VehicleSearchViewModel(testDb) { SortBy = "range_desc" };
+        await sortRangeDesc.OnGetAsync();
+        Assert.True(sortRangeDesc.Results.First().BatteryRangeKm >= sortRangeDesc.Results.Last().BatteryRangeKm);
+    }
+
+    [Fact]
+    public async Task CreateBooking_RequiresAndPersistsDeliveryAddress_WhenNeedsDeliveryIsTrue()
+    {
+        var host = new User { FullName = "Host Del", Email = "hostdel@test.vn", Phone = "0911111112", Role = UserRole.Host };
+        var renter = new User { FullName = "Renter Del", Email = "renterdel@test.vn", Phone = "0922222223", Role = UserRole.Renter };
+        _db.Users.AddRange(host, renter);
+        await _db.SaveChangesAsync();
+
+        var vehicle = new Vehicle
+        {
+            HostId = host.Id,
+            Brand = "VinFast",
+            Model = "Evo200 Lite",
+            LicensePlate = "59-D1 222.33",
+            PricePerDay = 80000,
+            RequiresLicenseA1 = false,
+            Status = VehicleStatus.Active
+        };
+        _db.Vehicles.Add(vehicle);
+        await _db.SaveChangesAsync();
+
+        var svc = new BookingService(_db);
+
+        // 1. Bật giao xe tận nơi nhưng bỏ trống địa chỉ -> Phải từ chối
+        var missingAddr = await svc.CreateBookingAsync(renter.Id, new CreateBookingViewModel
+        {
+            VehicleId = vehicle.Id,
+            StartTime = DateTime.UtcNow.AddDays(1),
+            EndTime = DateTime.UtcNow.AddDays(2),
+            NeedsDelivery = true,
+            DeliveryAddress = ""
+        });
+        Assert.False(missingAddr.Success);
+
+        // 2. Nhập đầy đủ địa chỉ giao xe và ghi chú -> Lưu chính xác vào DB
+        var withAddr = await svc.CreateBookingAsync(renter.Id, new CreateBookingViewModel
+        {
+            VehicleId = vehicle.Id,
+            StartTime = DateTime.UtcNow.AddDays(1),
+            EndTime = DateTime.UtcNow.AddDays(2),
+            NeedsDelivery = true,
+            DeliveryAddress = "101 Tôn Dật Tiên, Quận 7, TP.HCM",
+            Note = "Giao giúp lúc 8h sáng"
+        });
+        Assert.True(withAddr.Success);
+        Assert.Equal("101 Tôn Dật Tiên, Quận 7, TP.HCM", withAddr.Booking!.DeliveryAddress);
+        Assert.Equal("Giao giúp lúc 8h sáng", withAddr.Booking.CustomerNote);
+    }
+
+    [Fact]
+    public async Task HostDashboard_DeductsPendingAndApprovedPayouts_AndRestoresRejectedPayouts()
+    {
+        var host = new User { FullName = "Host Ledger", Email = "hostledger@test.vn", Phone = "0933333334", Role = UserRole.Host };
+        var renter = new User { FullName = "Renter Ledger", Email = "renterledger@test.vn", Phone = "0944444445", Role = UserRole.Renter };
+        _db.Users.AddRange(host, renter);
+        await _db.SaveChangesAsync();
+
+        var vehicle = new Vehicle { HostId = host.Id, Brand = "Dat Bike", Model = "Quantum", LicensePlate = "59-Q1 555.66", PricePerDay = 200000 };
+        _db.Vehicles.Add(vehicle);
+        await _db.SaveChangesAsync();
+
+        // Đơn hoàn tất 1.000.000đ -> Thực nhận 85% = 850.000đ
+        _db.Bookings.Add(new Booking
+        {
+            BookingCode = "EB-LEDGER-01",
+            RenterId = renter.Id,
+            VehicleId = vehicle.Id,
+            StartTime = DateTime.UtcNow.AddDays(-3),
+            EndTime = DateTime.UtcNow.AddDays(-1),
+            TotalDays = 2,
+            TotalAmount = 1000000m,
+            Status = BookingStatus.Completed
+        });
+
+        _db.HostPayoutRequests.AddRange(
+            new HostPayoutRequest { HostId = host.Id, Amount = 300000m, Status = PayoutStatus.Approved },
+            new HostPayoutRequest { HostId = host.Id, Amount = 200000m, Status = PayoutStatus.Pending },
+            new HostPayoutRequest { HostId = host.Id, Amount = 150000m, Status = PayoutStatus.Rejected }
+        );
+        await _db.SaveChangesAsync();
+
+        var vm = new HostDashboardViewModel(_db);
+        var ctx = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, host.Id.ToString()),
+                new Claim(ClaimTypes.Role, "Host")
+            }, "TestAuth"))
+        };
+        vm.PageContext = new PageContext { HttpContext = ctx };
+        await vm.OnGetAsync();
+
+        Assert.Equal(850000m, vm.HostNetEarnings);
+        Assert.Equal(500000m, vm.WithdrawnOrPendingAmount);
+        Assert.Equal(350000m, vm.AvailableWalletBalance);
+    }
+
+    [Fact]
+    public void EcoBikeImageHelper_PrioritizesCustomUploadedThumbnail_FirstInGallery()
+    {
+        var customGallery = MiotoCarRental.Helpers.EcoBikeImageHelper.GetDedicatedVehicleGallery(
+            "VinFast", "Evo200 Lite", "/uploads/vehicles/custom_bike.png");
+
+        Assert.NotEmpty(customGallery);
+        Assert.Equal("/uploads/vehicles/custom_bike.png", customGallery[0].Url);
+    }
+
+    [Fact]
+    public async Task VehicleDetailViewModel_LoadsRelatedVehiclesAndPreservesQueryDates()
+    {
+        using var conn = new SqliteConnection("Data Source=:memory:");
+        conn.Open();
+        var options = new DbContextOptionsBuilder<MiotoDbContext>().UseSqlite(conn).Options;
+        using var testDb = new MiotoDbContext(options);
+        testDb.Database.EnsureCreated();
+        DbInitializer.Initialize(testDb);
+
+        var firstVehicle = await testDb.Vehicles.FirstAsync();
+        var detailVm = new VehicleDetailViewModel(testDb);
+        var targetStart = DateTime.Today.AddDays(5);
+        var targetEnd = DateTime.Today.AddDays(8);
+
+        var res = await detailVm.OnGetAsync(firstVehicle.Id, targetStart, targetEnd);
+
+        Assert.IsType<PageResult>(res);
+        Assert.Equal(targetStart, detailVm.DefaultStartDate);
+        Assert.Equal(targetEnd, detailVm.DefaultEndDate);
+        Assert.NotEmpty(detailVm.RelatedVehicles);
+    }
+
     public void Dispose()
     {
         _db.Dispose();
