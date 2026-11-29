@@ -34,12 +34,16 @@ namespace MiotoCarRental.ViewModels
                 .Take(6)
                 .ToListAsync();
 
-            ActiveCoupons = await _context.DiscountCoupons
+            var allValidCoupons = await _context.DiscountCoupons
                 .Where(c => c.IsActive && c.ExpiryDate >= DateTime.Today && (c.UsageLimit <= 0 || c.UsedCount < c.UsageLimit))
                 .OrderBy(c => c.Id)
                 .ToListAsync();
+            ActiveCoupons = allValidCoupons.Where(c => !c.IsPersonalEcoCoupon).ToList();
 
-            ViewData["FeaturedCars"] = FeaturedCars;
+            if (PageContext?.ViewData != null)
+            {
+                ViewData["FeaturedCars"] = FeaturedCars;
+            }
         }
     }
 
@@ -125,10 +129,11 @@ namespace MiotoCarRental.ViewModels
             }
 
             Booking = booking;
-            ActiveCoupons = await _context.DiscountCoupons
+            var allValidCoupons = await _context.DiscountCoupons
                 .Where(c => c.IsActive && c.ExpiryDate >= DateTime.Today && (c.UsageLimit <= 0 || c.UsedCount < c.UsageLimit))
                 .OrderBy(c => c.Id)
                 .ToListAsync();
+            ActiveCoupons = allValidCoupons.Where(c => isAdmin || c.IsOwnedByUser(currentUserId)).ToList();
             return Page();
         }
     }

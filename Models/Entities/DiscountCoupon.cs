@@ -18,6 +18,16 @@ namespace MiotoCarRental.Models.Entities
         public bool IsActive { get; set; } = true;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+        public bool IsPersonalEcoCoupon =>
+            string.Equals(BadgeLabel, "HỘ CHIẾU XANH", StringComparison.OrdinalIgnoreCase);
+
+        public bool IsOwnedByUser(int? userId)
+        {
+            if (!IsPersonalEcoCoupon) return true;
+            if (!userId.HasValue || userId.Value <= 0) return false;
+            return Code.StartsWith($"ECO{userId.Value}U", StringComparison.OrdinalIgnoreCase);
+        }
+
         public decimal CalculateDiscount(decimal originalRentalFee, int rentalDays, out string? errorMessage)
         {
             errorMessage = null;

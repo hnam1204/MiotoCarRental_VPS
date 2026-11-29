@@ -210,20 +210,25 @@
                 </div>
 
                 <!-- Form nhập mã trực tiếp -->
-                <form action="/Bookings/ApplyVoucher" method="post" class="flex gap-2">
-                    <input type="hidden" name="bookingId" value="@Model.Id" />
-                    <input type="text" id="voucherCodeInput" name="voucherCode" value="@appliedVoucher" placeholder="Nhập mã voucher (ECOBIKE10, SINHVIEN15...)" 
-                           class="flex-1 uppercase font-mono font-bold text-xs bg-white border border-gray-300 rounded-xl px-3.5 py-2.5 text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500 shadow-xs" required />
-                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition shadow-xs shrink-0 flex items-center gap-1">
-                        <i class="bi bi-tag-fill"></i> Áp dụng
-                    </button>
+                <div class="flex gap-2">
+                    <form action="/Bookings/ApplyVoucher" method="post" class="flex-1 flex gap-2">
+                        <input type="hidden" name="bookingId" value="@Model.Id" />
+                        <input type="text" id="voucherCodeInput" name="voucherCode" value="@appliedVoucher" placeholder="Nhập mã voucher (ECOBIKE10, SINHVIEN15...)" 
+                               class="flex-1 uppercase font-mono font-bold text-xs bg-white border border-gray-300 rounded-xl px-3.5 py-2.5 text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500 shadow-xs" required />
+                        <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition shadow-xs shrink-0 flex items-center gap-1">
+                            <i class="bi bi-tag-fill"></i> Áp dụng
+                        </button>
+                    </form>
                     @if (discountAmount > 0)
                     {
-                        <a href="/Bookings/Details/@Model.Id" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs px-3 py-2.5 rounded-xl transition shadow-xs flex items-center shrink-0" title="Bỏ áp dụng mã voucher">
-                            Hủy mã
-                        </a>
+                        <form action="/Bookings/RemoveVoucher" method="post" class="shrink-0">
+                            <input type="hidden" name="bookingId" value="@Model.Id" />
+                            <button type="submit" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs px-3 py-2.5 rounded-xl transition shadow-xs h-full flex items-center" title="Bỏ áp dụng mã voucher">
+                                Hủy mã
+                            </button>
+                        </form>
                     }
-                </form>
+                </div>
 
                 <!-- Khu vực hiển thị các mã ưu đãi đã lưu trong ví -->
                 <div class="pt-2 border-t border-emerald-200/60">

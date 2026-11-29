@@ -129,7 +129,7 @@
                             </div>
                             <button type="submit" @(Model.AvailableEcoPoints < 100 ? "disabled" : "")
                                     class="w-full py-1.5 rounded-lg font-bold text-[11px] transition @(Model.AvailableEcoPoints >= 100 ? "bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer" : "bg-slate-200 text-slate-400 cursor-not-allowed")">
-                                @(Model.AvailableEcoPoints >= 100 ? "Đổi ngay (-100đ)" : "Chưa đủ điểm")
+                                @(Model.AvailableEcoPoints >= 100 ? "Đổi ngay (-100 điểm)" : "Chưa đủ điểm")
                             </button>
                         </form>
 
@@ -142,7 +142,7 @@
                             </div>
                             <button type="submit" @(Model.AvailableEcoPoints < 200 ? "disabled" : "")
                                     class="w-full py-1.5 rounded-lg font-bold text-[11px] transition @(Model.AvailableEcoPoints >= 200 ? "bg-teal-600 hover:bg-teal-700 text-white cursor-pointer" : "bg-slate-200 text-slate-400 cursor-not-allowed")">
-                                @(Model.AvailableEcoPoints >= 200 ? "Đổi ngay (-200đ)" : "Chưa đủ điểm")
+                                @(Model.AvailableEcoPoints >= 200 ? "Đổi ngay (-200 điểm)" : "Chưa đủ điểm")
                             </button>
                         </form>
 
@@ -155,7 +155,7 @@
                             </div>
                             <button type="submit" @(Model.AvailableEcoPoints < 350 ? "disabled" : "")
                                     class="w-full py-1.5 rounded-lg font-bold text-[11px] transition @(Model.AvailableEcoPoints >= 350 ? "bg-amber-600 hover:bg-amber-700 text-white cursor-pointer" : "bg-slate-200 text-slate-400 cursor-not-allowed")">
-                                @(Model.AvailableEcoPoints >= 350 ? "Đổi ngay (-350đ)" : "Chưa đủ điểm")
+                                @(Model.AvailableEcoPoints >= 350 ? "Đổi ngay (-350 điểm)" : "Chưa đủ điểm")
                             </button>
                         </form>
                     </div>
@@ -163,11 +163,11 @@
                     @if (Model.RedeemedPersonalCoupons.Any())
                     {
                         <div class="pt-2 border-t border-slate-100 space-y-1.5">
-                            <span class="text-[11px] font-bold text-emerald-800 block">Mã ưu đãi Xanh cá nhân bạn đã đổi (Bấm để sao chép):</span>
+                            <span class="text-[11px] font-bold text-emerald-800 block">Mã ưu đãi Xanh cá nhân bạn đã đổi (Bấm để sao chép &amp; lưu vào ví):</span>
                             <div class="flex flex-wrap gap-2">
                                 @foreach (var cp in Model.RedeemedPersonalCoupons)
                                 {
-                                    <button type="button" onclick="navigator.clipboard.writeText('@cp.Code'); alert('Đã sao chép mã ' + '@cp.Code' + ' vào bộ nhớ tạm!');"
+                                    <button type="button" onclick="saveAndCopyEcoCoupon('@cp.Code')"
                                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 text-xs font-mono font-black transition">
                                         <i class="bi bi-ticket-detailed-fill text-emerald-600"></i> @cp.Code (-@cp.DiscountPercent%)
                                         <i class="bi bi-copy text-[10px]"></i>
@@ -341,6 +341,22 @@
             if (input.files && input.files[0]) {
                 const img = document.getElementById(targetImgId);
                 if (img) img.src = URL.createObjectURL(input.files[0]);
+            }
+        }
+
+        function saveAndCopyEcoCoupon(code) {
+            try {
+                const saved = JSON.parse(localStorage.getItem('ecobike_saved_vouchers') || '[]');
+                if (!saved.includes(code)) {
+                    saved.push(code);
+                    localStorage.setItem('ecobike_saved_vouchers', JSON.stringify(saved));
+                }
+            } catch { }
+            if (navigator.clipboard) navigator.clipboard.writeText(code);
+            if (typeof window.showToast === 'function') {
+                window.showToast(`Đã sao chép & lưu mã ${code} vào Ví Voucher của bạn!`, 'success');
+            } else {
+                alert(`Đã sao chép & lưu mã ${code} vào Ví Voucher!`);
             }
         }
 

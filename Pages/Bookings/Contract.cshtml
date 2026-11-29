@@ -107,7 +107,11 @@
                     <ul class="list-disc pl-5 space-y-1">
                         <li>Tiền thuê xe máy điện: <strong>@Model.RentalFee.ToString("N0") VNĐ</strong></li>
                         <li>Phí bảo hiểm chuyến đi (Bảo hiểm Quân đội MIC): <strong>@Model.InsuranceFee.ToString("N0") VNĐ</strong></li>
-                        <li><strong>TỔNG GIÁ TRỊ HỢP ĐỒNG:</strong> <strong class="text-base text-gray-900">@Model.TotalAmount.ToString("N0") VNĐ</strong></li>
+                        @if (Model.DeliveryFee > 0)
+                        {
+                            <li>Phí giao nhận xe tận nơi: <strong>@Model.DeliveryFee.ToString("N0") VNĐ</strong></li>
+                        }
+                        <li><strong>TỔNG GIÁ TRỊ HỢP ĐỒNG:</strong> <strong class="text-base text-gray-900">@((Model.TotalAmount + Model.ExtraKmFee + Model.ExtraOtherFee).ToString("N0")) VNĐ</strong></li>
                         <li>Tiền cọc giữ xe (30% giá trị đơn qua VietQR): <strong>@Model.DepositAmount.ToString("N0") VNĐ</strong></li>
                     </ul>
                 </div>
@@ -118,7 +122,7 @@
                 <h3 class="font-bold text-sm uppercase mb-2 text-slate-900">ĐIỀU 2: HIỆN TRẠNG PHƯƠNG TIỆN &amp; QUẢN LÝ NGUỒN PIN LFP</h3>
                 <div class="text-xs space-y-1.5 pl-2 leading-relaxed">
                     <p>2.1. <strong>Chỉ số ODO bàn giao ban đầu:</strong> Ghi nhận <strong>@(Model.CheckinOdo ?? 3200) km</strong> trên đồng hồ điện tử LCD của phương tiện.</p>
-                    <p>2.2. <strong>Hiện trạng dung lượng Pin lúc nhận:</strong> <strong>100% dung lượng pin tiêu chuẩn</strong>. Xe được bàn giao kèm <strong>01 bộ sạc tiêu chuẩn chính hãng 220V</strong> để trong cốp xe.</p>
+                    <p>2.2. <strong>Hiện trạng dung lượng Pin lúc nhận:</strong> <strong>@(Model.CheckinBatteryPercent ?? 100)% dung lượng pin tiêu chuẩn</strong>. Xe được bàn giao kèm <strong>01 bộ sạc tiêu chuẩn chính hãng 220V</strong> để trong cốp xe.</p>
                     <p>2.3. <strong>Tiện ích sạc &amp; đổi pin:</strong> Bên B được quyền sạc pin miễn phí tại nhà/khách sạn qua ổ điện dân dụng, hoặc đổi pin nhanh 2 phút tại hệ thống tủ đổi pin Selex Motors/trạm sạc V-GREEN liên kết của EcoBike.</p>
                 </div>
             </div>
@@ -129,7 +133,7 @@
                 <div class="text-xs space-y-1.5 pl-2 leading-relaxed">
                     <p>3.1. <strong>Định mức quãng đường cam kết:</strong> <strong>@((vehicle?.LimitKmPerDay ?? 100)) km/ngày</strong> (Tổng hạn mức cho cả chuyến đi: <strong>@((vehicle?.LimitKmPerDay ?? 100) * Model.TotalDays) km</strong>).</p>
                     <p>3.2. <strong>Phụ phí vượt hạn mức quãng đường:</strong> Nếu Bên B di chuyển vượt quá tổng hạn mức cam kết, phụ phí tính theo đơn giá <strong>@((vehicle?.OverKmFee ?? 5000).ToString("N0")) VNĐ / 1 km vượt</strong>.</p>
-                    <p>3.3. <strong>Phụ phí hao hụt dung lượng pin:</strong> Khi trả xe, nếu mức pin thấp hơn thời điểm nhận ban đầu mà Bên B không kịp sạc đầy, hệ thống thu phụ phí hỗ trợ sạc điện là <strong>5.000 VNĐ / 1% pin thiếu</strong>.</p>
+                    <p>3.3. <strong>Phụ phí bảo vệ nguồn pin LFP:</strong> Khi trả xe, nếu dung lượng pin cạn dưới ngưỡng bảo vệ an toàn <strong>20%</strong>, hệ thống thu phụ phí hỗ trợ sạc khẩn cấp là <strong>5.000 VNĐ / 1% pin thiếu dưới ngưỡng 20%</strong> (trả xe từ 20% pin trở lên được miễn phí hoàn toàn).</p>
                 </div>
             </div>
 

@@ -189,7 +189,7 @@ namespace MiotoCarRental.Endpoints
             api.MapGet("/coupons", async (MiotoDbContext db) =>
             {
                 var coupons = await db.DiscountCoupons
-                    .Where(c => c.IsActive && c.ExpiryDate >= DateTime.Today && (c.UsageLimit <= 0 || c.UsedCount < c.UsageLimit))
+                    .Where(c => c.IsActive && c.BadgeLabel != "HỘ CHIẾU XANH" && c.ExpiryDate >= DateTime.Today && (c.UsageLimit <= 0 || c.UsedCount < c.UsageLimit))
                     .OrderBy(c => c.Id)
                     .Select(c => new
                     {
@@ -638,7 +638,7 @@ namespace MiotoCarRental.Endpoints
                 {
                     var dbCoupon = await db.DiscountCoupons.FirstOrDefaultAsync(c => c.Code == promoCode);
                     var dbBooking = await db.Bookings.FindAsync(result.Booking.Id);
-                    if (dbCoupon != null && dbBooking != null)
+                    if (dbCoupon != null && dbBooking != null && (http.User.IsInRole("Admin") || dbCoupon.IsOwnedByUser(renterId)))
                     {
                         decimal discountAmount = dbCoupon.CalculateDiscount(dbBooking.RentalFee, dbBooking.TotalDays, out var couponErr);
                         if (discountAmount > 0 && couponErr == null)
@@ -686,6 +686,12 @@ namespace MiotoCarRental.Endpoints
                     return Results.Redirect($"/Bookings/Details/{bookingId}");
                 }
 
+                if (!isAdmin && !dbCoupon.IsOwnedByUser(currentUserId))
+                {
+                    SetTempMessage(http, "ErrorMessage", $"Mã ưu đãi '{code}' là mã cá nhân thuộc Hộ Chiếu Xanh của tài khoản khác.");
+                    return Results.Redirect($"/Bookings/Details/{bookingId}");
+                }
+
                 decimal originalRentalFee = booking.Vehicle != null ? booking.Vehicle.PricePerDay * booking.TotalDays : booking.RentalFee;
                 decimal discountAmount = dbCoupon.CalculateDiscount(originalRentalFee, booking.TotalDays, out var couponError);
                 if (couponError != null || discountAmount <= 0)
@@ -711,6 +717,30 @@ namespace MiotoCarRental.Endpoints
 
                 SetTempMessage(http, "SuccessMessage", $"Áp dụng thành công mã {code} ({dbCoupon.Title})! Đã giảm {discountAmount:N0} đ, tiền cọc giữ chỗ còn {newDepositAmount:N0} đ.");
                 return Results.Redirect($"/Bookings/Details/{bookingId}?voucher={code}");
+            }).DisableAntiforgery();
+
+            app.MapPost("/Bookings/RemoveVoucher", [Authorize] async (HttpContext http, MiotoDbContext db, [FromForm] int bookingId) =>
+            {
+                var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!int.TryParse(userIdStr, out int currentUserId)) return Results.Redirect("/Account/Login");
+
+                var booking = await db.Bookings.Include(b => b.Vehicle).FirstOrDefaultAsync(b => b.Id == bookingId);
+                if (booking == null) return Results.NotFound();
+
+                bool isAdmin = http.User.IsInRole("Admin");
+                bool isRenter = booking.RenterId == currentUserId;
+                if (!isAdmin && !isRenter) return Results.Redirect("/Account/AccessDenied");
+
+                if (booking.Status == BookingStatus.Pending || booking.Status == BookingStatus.AwaitingPayment)
+                {
+                    decimal originalRentalFee = booking.Vehicle != null ? booking.Vehicle.PricePerDay * booking.TotalDays : booking.RentalFee;
+                    booking.RentalFee = originalRentalFee;
+                    booking.TotalAmount = originalRentalFee + booking.InsuranceFee + booking.DeliveryFee;
+                    booking.DepositAmount = Math.Round(booking.TotalAmount * 0.3m, 0);
+                    await db.SaveChangesAsync();
+                    SetTempMessage(http, "SuccessMessage", "Đã gỡ mã ưu đãi và khôi phục đơn giá gốc cho đơn hàng.");
+                }
+                return Results.Redirect($"/Bookings/Details/{bookingId}");
             }).DisableAntiforgery();
 
             app.MapPost("/Bookings/ConfirmPayment", [Authorize] async (HttpContext http, MiotoDbContext db, IBookingService bookingService, [FromForm] int id) =>

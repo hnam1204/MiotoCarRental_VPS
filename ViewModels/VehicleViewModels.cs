@@ -185,10 +185,15 @@ namespace MiotoCarRental.ViewModels
                 .OrderByDescending(r => r.CreatedAt)
                 .ToListAsync();
 
-            ActiveCoupons = await _context.DiscountCoupons
+            int? viewerUserId = null;
+            var viewerIdClaim = User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (int.TryParse(viewerIdClaim, out int parsedViewerId)) viewerUserId = parsedViewerId;
+
+            var allActiveCoupons = await _context.DiscountCoupons
                 .Where(c => c.IsActive && c.ExpiryDate >= DateTime.Today && (c.UsageLimit <= 0 || c.UsedCount < c.UsageLimit))
                 .OrderBy(c => c.Id)
                 .ToListAsync();
+            ActiveCoupons = allActiveCoupons.Where(c => c.IsOwnedByUser(viewerUserId)).ToList();
 
             BusyRanges = await _context.CalendarBlockeds
                 .Where(c => c.VehicleId == id && c.EndDate >= DateTime.Today)

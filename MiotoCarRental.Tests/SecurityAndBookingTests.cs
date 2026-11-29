@@ -1291,6 +1291,45 @@ public sealed class SecurityAndBookingTests : IDisposable
         Assert.Equal(175, vm.AvailableEcoPoints); // 50 welcome + 200 km + 25 trip bonus - 100 redeemed = 175
     }
 
+    [Fact]
+    public async Task PersonalEcoCoupon_IsHiddenOnPublicHomepage_AndIsolatedToOwnerOnly()
+    {
+        _db.DiscountCoupons.AddRange(
+            new DiscountCoupon
+            {
+                Code = "PUBLIC10",
+                Title = "Public",
+                Description = "All users",
+                BadgeLabel = "ƯU ĐÃI",
+                DiscountPercent = 10,
+                ExpiryDate = DateTime.Today.AddMonths(1),
+                IsActive = true
+            },
+            new DiscountCoupon
+            {
+                Code = "ECO77U9999",
+                Title = "Personal Eco",
+                Description = "User 77 only",
+                BadgeLabel = "HỘ CHIẾU XANH",
+                DiscountPercent = 15,
+                UsageLimit = 1,
+                ExpiryDate = DateTime.Today.AddMonths(1),
+                IsActive = true
+            });
+        await _db.SaveChangesAsync();
+
+        var homeVm = new HomeIndexPageModel(_db);
+        await homeVm.OnGetAsync();
+
+        Assert.Contains(homeVm.ActiveCoupons, c => c.Code == "PUBLIC10");
+        Assert.DoesNotContain(homeVm.ActiveCoupons, c => c.Code == "ECO77U9999");
+
+        var ecoCoupon = await _db.DiscountCoupons.FirstAsync(c => c.Code == "ECO77U9999");
+        Assert.True(ecoCoupon.IsOwnedByUser(77));
+        Assert.False(ecoCoupon.IsOwnedByUser(88));
+        Assert.False(ecoCoupon.IsOwnedByUser(null));
+    }
+
     public void Dispose()
     {
         _db.Dispose();
