@@ -1330,6 +1330,53 @@ public sealed class SecurityAndBookingTests : IDisposable
         Assert.False(ecoCoupon.IsOwnedByUser(null));
     }
 
+    [Fact]
+    public async Task EcoBotService_FiltersStudentNoLicenseBikesUnder85kInHcmc_WithoutDiacritics()
+    {
+        using var conn = new SqliteConnection("Data Source=:memory:");
+        conn.Open();
+        var options = new DbContextOptionsBuilder<MiotoDbContext>().UseSqlite(conn).Options;
+        using var testDb = new MiotoDbContext(options);
+        DbInitializer.Initialize(testDb);
+
+        var bot = new EcoBotService(testDb);
+        var reply = await bot.AskAsync("minh la hoc sinh can tim xe duoi 85k o tphcm");
+
+        Assert.Equal("vehicle_search", reply.Intent);
+        Assert.NotEmpty(reply.Vehicles);
+        Assert.All(reply.Vehicles, v =>
+        {
+            Assert.False(v.RequiresLicenseA1);
+            Assert.True(v.PricePerDay <= 85000m);
+            Assert.Contains("Hồ Chí Minh", v.City);
+        });
+    }
+
+    [Fact]
+    public async Task EcoBotService_RecommendsLongRangeBike_AndPersonalizesAuthenticatedUserStatus()
+    {
+        using var conn = new SqliteConnection("Data Source=:memory:");
+        conn.Open();
+        var options = new DbContextOptionsBuilder<MiotoDbContext>().UseSqlite(conn).Options;
+        using var testDb = new MiotoDbContext(options);
+        DbInitializer.Initialize(testDb);
+
+        var bot = new EcoBotService(testDb);
+
+        var tourReply = await bot.AskAsync("tu van xe pin trau di phuot xa nhat");
+        Assert.NotEmpty(tourReply.Vehicles);
+        Assert.True(tourReply.Vehicles[0].BatteryRangeKm >= 200);
+
+        var guestStatus = await bot.AskAsync("kiem tra don cua toi", null);
+        Assert.Equal("auth_required", guestStatus.Intent);
+
+        var renter = await testDb.Users.FirstAsync(u => u.Email == "khachthue@gmail.com");
+        var userStatus = await bot.AskAsync("kiem tra don va diem ecopoint cua toi", renter.Id);
+        Assert.Equal("my_status", userStatus.Intent);
+        Assert.Contains(renter.FullName, userStatus.ReplyHtml);
+        Assert.Contains("EcoPoints", userStatus.ReplyHtml);
+    }
+
     public void Dispose()
     {
         _db.Dispose();

@@ -96,6 +96,7 @@ builder.Services.AddDbContext<MiotoDbContext>(options =>
 builder.Services.AddScoped<IBookingService, BookingService>();
 builder.Services.AddScoped<IVnPayService, VnPayService>();
 builder.Services.AddScoped<ISepayService, SepayService>();
+builder.Services.AddScoped<IEcoBotService, EcoBotService>();
 builder.Services.AddSingleton<PasswordService>();
 builder.Services.AddSingleton<IPasswordService, PasswordService>();
 builder.Services.AddSingleton<IApiTokenService, ApiTokenService>();

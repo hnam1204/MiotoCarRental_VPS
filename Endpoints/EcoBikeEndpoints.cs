@@ -284,6 +284,21 @@ namespace MiotoCarRental.Endpoints
                 return Results.Ok(stations);
             });
 
+            api.MapPost("/chat/ask", async (HttpContext http, IEcoBotService ecoBot, [FromBody] EcoBotQuestionDto? req) =>
+            {
+                int? userId = int.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out int uid) ? uid : null;
+                var reply = await ecoBot.AskAsync(req?.Message ?? string.Empty, userId);
+                return Results.Ok(reply);
+            }).DisableAntiforgery();
+
+            // Endpoint hội thoại trực tiếp cho khung Chatbot nổi EcoBot trên giao diện Web (hỗ trợ cả Khách vãng lai & Cookie đăng nhập)
+            app.MapPost("/EcoBot/Ask", async (HttpContext http, IEcoBotService ecoBot, [FromBody] EcoBotQuestionDto? req) =>
+            {
+                int? userId = int.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out int uid) ? uid : null;
+                var reply = await ecoBot.AskAsync(req?.Message ?? string.Empty, userId);
+                return Results.Ok(reply);
+            }).AllowAnonymous().DisableAntiforgery();
+
             // =========================================================================
             // 2. ACCOUNT & AUTHENTICATION ENDPOINTS
             // =========================================================================

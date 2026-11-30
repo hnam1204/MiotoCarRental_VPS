@@ -354,7 +354,7 @@
             } catch { }
             if (navigator.clipboard) navigator.clipboard.writeText(code);
             if (typeof window.showToast === 'function') {
-                window.showToast(`Đã sao chép & lưu mã ${code} vào Ví Voucher của bạn!`, 'success');
+                window.showToast('success', 'Đã lưu vào Ví Voucher', `Đã sao chép mã ${code} thành công!`);
             } else {
                 alert(`Đã sao chép & lưu mã ${code} vào Ví Voucher!`);
             }

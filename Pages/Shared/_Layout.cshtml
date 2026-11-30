@@ -715,6 +715,325 @@
             }, 4500);
         };
     </script>
+
+    <!-- =====================================================================
+         TRỢ LÝ ẢO AI ECOBOT NỔI GÓC MÀN HÌNH (KẾT NỐI TRỰC TIẾP CSDL SQLITE)
+         ===================================================================== -->
+    <div id="ecoBotRoot" class="no-print">
+        <!-- Nút bấm mở Chatbot góc dưới bên phải -->
+        <button type="button" id="ecoBotFab" onclick="toggleEcoBot()"
+                class="fixed bottom-5 right-5 z-40 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-full p-3.5 sm:px-4 sm:py-3 shadow-2xl border-2 border-white/80 flex items-center gap-2.5 transition-all duration-200 hover:scale-105 cursor-pointer group">
+            <div class="relative flex items-center justify-center">
+                <i id="ecoBotFabIcon" class="bi bi-robot text-xl"></i>
+                <span class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-300 rounded-full ring-2 ring-emerald-700 animate-pulse"></span>
+            </div>
+            <div class="hidden sm:block text-left leading-tight pr-0.5">
+                <span class="text-[10px] text-emerald-100 font-semibold block">Tư vấn CSDL 24/7</span>
+                <span class="text-xs font-extrabold tracking-tight block">Hỏi EcoBot AI</span>
+            </div>
+            <span id="ecoBotUnreadDot" class="hidden absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-rose-500 text-white text-[10px] font-black items-center justify-center ring-2 ring-white shadow">1</span>
+        </button>
+
+        <!-- Cửa sổ hội thoại EcoBot -->
+        <div id="ecoBotPanel"
+             class="hidden fixed bottom-20 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[400px] h-[540px] max-h-[78vh] bg-white rounded-3xl shadow-2xl border border-emerald-200 flex flex-col overflow-hidden transition-all duration-200">
+            <!-- Header -->
+            <div class="bg-gradient-to-r from-emerald-700 via-teal-600 to-emerald-700 px-4 py-3.5 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center text-lg shadow-xs">
+                        <i class="bi bi-robot text-amber-200"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <h4 class="text-sm font-black tracking-tight text-white">Trợ lý EcoBot AI</h4>
+                            <span class="text-[9px] font-bold bg-amber-300 text-slate-900 px-1.5 py-0.5 rounded">LIVE DB</span>
+                        </div>
+                        <p class="text-[11px] text-emerald-100 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-ping"></span> Hiểu tiếng Việt có dấu &amp; không dấu
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button type="button" onclick="resetEcoBotChat()" title="Làm mới hội thoại"
+                            class="w-8 h-8 rounded-xl hover:bg-white/15 text-emerald-100 hover:text-white flex items-center justify-center transition">
+                        <i class="bi bi-arrow-counterclockwise text-sm"></i>
+                    </button>
+                    <button type="button" onclick="toggleEcoBot()" title="Thu gọn cửa sổ"
+                            class="w-8 h-8 rounded-xl hover:bg-white/15 text-emerald-100 hover:text-white flex items-center justify-center transition">
+                        <i class="bi bi-chevron-down text-sm"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Danh sách tin nhắn -->
+            <div id="ecoBotMessages" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/80 text-xs"></div>
+
+            <!-- Thanh câu hỏi gợi ý nhanh 1 chạm -->
+            <div id="ecoBotSuggestions" class="px-3 py-2 bg-white border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap shrink-0">
+                <button type="button" onclick="sendEcoBotQuick('Xe học sinh miễn A1 dưới 85k')" class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition shrink-0">
+                    🛵 Xe học sinh &lt;85k
+                </button>
+                <button type="button" onclick="sendEcoBotQuick('Xe pin trâu đi phượt Vũng Tàu')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 text-[11px] font-semibold transition shrink-0">
+                    🏔️ Xe đi phượt xa
+                </button>
+                <button type="button" onclick="sendEcoBotQuick('Mã giảm giá hôm nay')" class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-500 hover:text-white text-amber-800 border border-amber-200 text-[11px] font-semibold transition shrink-0">
+                    🎟️ Săn mã giảm giá
+                </button>
+                <button type="button" onclick="sendEcoBotQuick('Kiểm tra đơn & EcoPoints của tôi')" class="px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200 text-[11px] font-semibold transition shrink-0">
+                    📋 Đơn &amp; EcoPoints
+                </button>
+            </div>
+
+            <!-- Ô nhập tin nhắn -->
+            <form onsubmit="submitEcoBotForm(event)" class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-2 shrink-0">
+                <input type="text" id="ecoBotInput" autocomplete="off"
+                       placeholder="Hỏi xe dưới 90k ở TP.HCM, mã giảm giá..."
+                       class="flex-1 bg-slate-100 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-emerald-600 transition" />
+                <button type="submit" id="ecoBotSendBtn"
+                        class="w-9 h-9 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-sm transition shrink-0 cursor-pointer">
+                    <i class="bi bi-send-fill text-xs"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const STORAGE_KEY = 'ecobike_bot_u_@navUserId';
+            let chatHistory = [];
+            let isBotBusy = false;
+
+            function loadBotHistory() {
+                try {
+                    chatHistory = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
+                } catch {
+                    chatHistory = [];
+                }
+            }
+
+            function saveBotHistory() {
+                try {
+                    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(chatHistory.slice(-24)));
+                } catch { }
+            }
+
+            function escapeHtml(str) {
+                const div = document.createElement('div');
+                div.textContent = str || '';
+                return div.innerHTML;
+            }
+
+            function renderMessages() {
+                const box = document.getElementById('ecoBotMessages');
+                if (!box) return;
+
+                box.innerHTML = chatHistory.map(m => {
+                    if (m.role === 'user') {
+                        return `
+                            <div class="flex justify-end">
+                                <div class="max-w-[82%] bg-emerald-600 text-white rounded-2xl rounded-br-sm px-3.5 py-2.5 shadow-2xs font-medium leading-relaxed">
+                                    ${escapeHtml(m.text)}
+                                </div>
+                            </div>`;
+                    }
+
+                    const data = m.payload || {};
+                    const vehicles = data.vehicles || [];
+                    const coupons = data.coupons || [];
+                    const actions = data.actions || [];
+
+                    let vehiclesHtml = '';
+                    if (vehicles.length > 0) {
+                        vehiclesHtml = `<div class="space-y-2 pt-1.5">` + vehicles.map(v => `
+                            <a href="/Vehicles/Details/${v.id}" class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 hover:bg-emerald-50/70 border border-slate-200 hover:border-emerald-400 transition group">
+                                <img src="${escapeHtml(v.thumbnailUrl)}" alt="${escapeHtml(v.name)}" class="w-14 h-12 rounded-lg object-cover bg-white shrink-0 border border-slate-100" />
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center gap-1">
+                                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${v.requiresLicenseA1 ? 'bg-slate-200 text-slate-700' : 'bg-emerald-100 text-emerald-800'}">${escapeHtml(v.highlightTag)}</span>
+                                        <span class="text-[10px] text-slate-400 truncate">${escapeHtml(v.city)}</span>
+                                    </div>
+                                    <div class="font-extrabold text-[11px] text-slate-900 truncate mt-0.5 group-hover:text-emerald-700">${escapeHtml(v.name)}</div>
+                                    <div class="flex items-center justify-between mt-0.5">
+                                        <span class="text-[11px] font-black text-emerald-700">${Number(v.pricePerDay).toLocaleString('vi-VN')}đ/ngày</span>
+                                        <span class="text-[10px] font-bold text-indigo-600">Đặt ngay &rarr;</span>
+                                    </div>
+                                </div>
+                            </a>
+                        `).join('') + `</div>`;
+                    }
+
+                    let couponsHtml = '';
+                    if (coupons.length > 0) {
+                        couponsHtml = `<div class="space-y-1.5 pt-1.5">` + coupons.map(c => `
+                            <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-amber-50/80 border border-dashed border-amber-300">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="font-mono font-black text-xs text-emerald-800 bg-white px-2 py-0.5 rounded border border-emerald-200">${escapeHtml(c.code)}</span>
+                                        <span class="text-[10px] font-black text-rose-600">-${c.discountPercent}%</span>
+                                    </div>
+                                    <p class="text-[10px] text-slate-600 truncate mt-0.5">${escapeHtml(c.title)}</p>
+                                </div>
+                                <button type="button" onclick="copyBotCoupon('${escapeHtml(c.code)}')"
+                                        class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shrink-0 transition cursor-pointer">
+                                    Lưu mã
+                                </button>
+                            </div>
+                        `).join('') + `</div>`;
+                    }
+
+                    let actionsHtml = '';
+                    if (actions.length > 0) {
+                        actionsHtml = `<div class="flex flex-wrap gap-1.5 pt-1.5">` + actions.map(a => `
+                            <a href="${escapeHtml(a.url)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition">
+                                <i class="bi ${escapeHtml(a.icon || 'bi-arrow-right-circle')}"></i> ${escapeHtml(a.label)}
+                            </a>
+                        `).join('') + `</div>`;
+                    }
+
+                    return `
+                        <div class="flex items-start gap-2">
+                            <div class="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+                                <i class="bi bi-robot text-xs"></i>
+                            </div>
+                            <div class="max-w-[87%] bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-3 shadow-2xs space-y-1.5 text-slate-700 leading-relaxed">
+                                <div>${data.replyHtml || ''}</div>
+                                ${vehiclesHtml}
+                                ${couponsHtml}
+                                ${actionsHtml}
+                            </div>
+                        </div>`;
+                }).join('');
+
+                box.scrollTop = box.scrollHeight;
+            }
+
+            function updateFollowUpChips(suggestions) {
+                const bar = document.getElementById('ecoBotSuggestions');
+                if (!bar || !Array.isArray(suggestions) || suggestions.length === 0) return;
+                bar.innerHTML = suggestions.map(s => `
+                    <button type="button" onclick="sendEcoBotQuick('${escapeHtml(s).replace(/'/g, "\\'")}')"
+                            class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition shrink-0 cursor-pointer">
+                        ${escapeHtml(s)}
+                    </button>
+                `).join('');
+            }
+
+            window.copyBotCoupon = function (code) {
+                try {
+                    const saved = JSON.parse(localStorage.getItem('ecobike_saved_vouchers') || '[]');
+                    if (!saved.includes(code)) {
+                        saved.push(code);
+                        localStorage.setItem('ecobike_saved_vouchers', JSON.stringify(saved));
+                    }
+                } catch { }
+                if (navigator.clipboard) navigator.clipboard.writeText(code);
+                if (typeof window.showToast === 'function') {
+                    window.showToast('success', 'Đã lưu vào Ví Voucher', 'Mã ' + code + ' đã được sao chép sẵn sàng áp dụng!');
+                }
+            };
+
+            window.toggleEcoBot = async function () {
+                const panel = document.getElementById('ecoBotPanel');
+                const unread = document.getElementById('ecoBotUnreadDot');
+                if (!panel) return;
+
+                const willOpen = panel.classList.contains('hidden');
+                if (willOpen) {
+                    panel.classList.remove('hidden');
+                    if (unread) unread.classList.add('hidden');
+                    sessionStorage.setItem('ecobike_bot_seen', '1');
+
+                    loadBotHistory();
+                    if (chatHistory.length === 0) {
+                        await askEcoBotServer('');
+                    } else {
+                        renderMessages();
+                    }
+                    setTimeout(() => document.getElementById('ecoBotInput')?.focus(), 100);
+                } else {
+                    panel.classList.add('hidden');
+                }
+            };
+
+            window.resetEcoBotChat = async function () {
+                chatHistory = [];
+                saveBotHistory();
+                await askEcoBotServer('');
+            };
+
+            window.sendEcoBotQuick = function (question) {
+                const input = document.getElementById('ecoBotInput');
+                if (input) input.value = question;
+                submitEcoBotQuestion(question);
+            };
+
+            window.submitEcoBotForm = function (e) {
+                e.preventDefault();
+                const input = document.getElementById('ecoBotInput');
+                if (!input) return;
+                const q = input.value.trim();
+                if (!q) return;
+                input.value = '';
+                submitEcoBotQuestion(q);
+            };
+
+            async function submitEcoBotQuestion(question) {
+                if (isBotBusy) return;
+                chatHistory.push({ role: 'user', text: question });
+                saveBotHistory();
+                renderMessages();
+                await askEcoBotServer(question);
+            }
+
+            async function askEcoBotServer(question) {
+                if (isBotBusy) return;
+                isBotBusy = true;
+
+                const box = document.getElementById('ecoBotMessages');
+                const typingEl = document.createElement('div');
+                typingEl.id = 'ecoBotTyping';
+                typingEl.className = 'flex items-center gap-2 text-[11px] text-slate-400 pl-1';
+                typingEl.innerHTML = '<span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-bounce"></span> EcoBot đang truy vấn dữ liệu...';
+                if (box) {
+                    box.appendChild(typingEl);
+                    box.scrollTop = box.scrollHeight;
+                }
+
+                try {
+                    const resp = await fetch('/EcoBot/Ask', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ message: question })
+                    });
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        chatHistory.push({ role: 'bot', payload: data });
+                        saveBotHistory();
+                        updateFollowUpChips(data.suggestedFollowUps);
+                    }
+                } catch {
+                    chatHistory.push({
+                        role: 'bot',
+                        payload: { replyHtml: 'Kết nối tạm gián đoạn, bạn vui lòng thử lại sau giây lát nhé!' }
+                    });
+                } finally {
+                    isBotBusy = false;
+                    document.getElementById('ecoBotTyping')?.remove();
+                    renderMessages();
+                }
+            }
+
+            document.addEventListener('DOMContentLoaded', function () {
+                if (!sessionStorage.getItem('ecobike_bot_seen')) {
+                    const unread = document.getElementById('ecoBotUnreadDot');
+                    if (unread) {
+                        unread.classList.remove('hidden');
+                        unread.classList.add('flex');
+                    }
+                }
+            });
+        })();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
