@@ -10,7 +10,6 @@
 | :-: | :--- | :--- | :--- |
 | **1** | **Trần Nhất Tâm** | **Backend / Frontend Developer** | Thiết kế CSDL SQLite, ASP.NET Core 9.0 Web API (`Endpoints/`), 3-Layer Services, Phân quyền RBAC |
 | **2** | **Đặng Sỹ Phố** | **Frontend / Backend Developer** | Thiết kế giao diện ReactJS (`ClientApp/`) & Razor Pages MVVM (`Pages/`): 4 phân khúc xe, Chủ xe, Admin |
-| **3** | **Nguyễn Phương Nam (Nguyễn Hải Nam)** | **Báo cáo, Kiểm thử & Deploy VPS** | Viết tài liệu SRS, Lập Product Backlog & Jira, Kiểm thử 46 Unit Tests, Triển khai Docker VPS |
 
 ---
 
