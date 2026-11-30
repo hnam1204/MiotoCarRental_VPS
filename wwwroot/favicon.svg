@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 440" fill="none">
+  <!-- Rounded White Badge with Emerald Accent Ring (crisp in both Light & Dark browser tabs) -->
+  <rect x="14" y="14" width="412" height="412" rx="96" fill="#FFFFFF" stroke="#10B981" stroke-width="20"/>
+  <!-- Centered Official EcoBike EB Electric Scooter Emblem with balanced inner padding -->
+  <g transform="translate(1.1, 91) scale(0.86)">
+    <!-- 1. Leaf stem & body -->
+    <path d="M 124 205 C 132 185, 126 165, 115 152" stroke="#10B981" stroke-width="12" stroke-linecap="round" fill="none" />
+    <path d="M 115 152 C 142 128, 142 75, 68 58 C 58 100, 72 136, 115 152 Z" fill="#10B981" />
+    <path d="M 110 145 C 96 118, 86 92, 74 65" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.95" />
+    <!-- 2. Rear Wheel -->
+    <circle cx="102" cy="216" r="38" fill="none" stroke="#0E1726" stroke-width="22" />
+    <path d="M 102 216 L 145 216" stroke="#0E1726" stroke-width="20" stroke-linecap="round" />
+    <!-- 3. Letter E (seamless overlap) -->
+    <path d="M 148 72 L 255 72 L 243 114 L 178 114 L 148 72 Z" fill="#0E1726" />
+    <path d="M 148 72 L 182 112 L 154 220 L 105 220 L 105 216 Z" fill="#0E1726" />
+    <path d="M 160 142 L 230 142 L 220 180 L 150 180 Z" fill="#0E1726" />
+    <path d="M 105 216 L 226 216 L 214 256 L 135 256 Z" fill="#0E1726" />
+    <!-- 4. Green Lightning Bolt -->
+    <polygon points="305,68 238,162 292,162 242,262 322,148 266,148" fill="#10B981" />
+    <!-- 5. Handlebar -->
+    <path d="M 365 175 L 308 45 L 268 45" stroke="#0E1726" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <!-- 6. Letter B -->
+    <path d="M 325 72 L 405 72 C 445 72, 465 92, 452 132 C 445 152, 428 162, 408 166 C 432 172, 442 190, 432 218 C 418 252, 388 256, 345 256 L 282 256 L 325 72 Z" fill="#0E1726" />
+    <path d="M 338 106 L 388 106 C 402 106, 410 116, 405 128 C 400 140, 390 144, 375 144 L 328 144 Z" fill="#FFFFFF" />
+    <path d="M 318 178 L 370 178 C 386 178, 395 188, 390 204 C 384 218, 370 224, 352 224 L 305 224 Z" fill="#FFFFFF" />
+  </g>
+</svg>
