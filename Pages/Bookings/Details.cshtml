@@ -932,7 +932,10 @@
             const ch = channelsData[idx];
 
             const qrImg = document.getElementById('channelQrImg');
-            if (qrImg) qrImg.src = ch.QrUrl;
+            if (qrImg) {
+                qrImg.src = ch.QrUrl;
+                qrImg.alt = 'QR Thanh toán ' + ch.Name;
+            }
 
             const bankName = document.getElementById('channelBankName');
             if (bankName) bankName.innerText = ch.Name;
