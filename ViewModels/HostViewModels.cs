@@ -412,9 +412,15 @@ namespace MiotoCarRental.ViewModels
             vehicle.PricePerDay = PricePerDay;
             vehicle.InstantBooking = InstantBooking;
             vehicle.Status = Status;
+            var prevCity = vehicle.City;
             vehicle.Address = Address.Trim();
             vehicle.City = City.Trim();
             vehicle.District = District.Trim();
+            if (!string.Equals(prevCity, vehicle.City, StringComparison.OrdinalIgnoreCase) || !vehicle.Latitude.HasValue || vehicle.Latitude.Value == 0)
+            {
+                vehicle.Latitude = vehicle.City.Contains("Hà Nội") ? 21.0285 : (vehicle.City.Contains("Đà Nẵng") ? 16.0544 : 10.7769);
+                vehicle.Longitude = vehicle.City.Contains("Hà Nội") ? 105.8542 : (vehicle.City.Contains("Đà Nẵng") ? 108.2022 : 106.7009);
+            }
             vehicle.LimitKmPerDay = LimitKmPerDay;
             vehicle.OverKmFee = OverKmFee;
             vehicle.Description = Description?.Trim();

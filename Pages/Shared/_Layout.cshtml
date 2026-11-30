@@ -1125,6 +1125,20 @@
             }
 
             document.addEventListener('DOMContentLoaded', function () {
+                // Nếu trang hiện tại có thanh Đặt xe cố định dưới đáy trên điện thoại, tự nâng nút EcoBot lên để không che nút Đặt xe
+                if (document.getElementById('stickyMobileBookingBar')) {
+                    const fab = document.getElementById('ecoBotFab');
+                    const panel = document.getElementById('ecoBotPanel');
+                    if (fab) {
+                        fab.classList.remove('bottom-4', 'sm:bottom-5');
+                        fab.classList.add('bottom-24', 'lg:bottom-5');
+                    }
+                    if (panel) {
+                        panel.classList.remove('bottom-16', 'sm:bottom-20');
+                        panel.classList.add('bottom-36', 'lg:bottom-20');
+                    }
+                }
+
                 if (!sessionStorage.getItem('ecobike_bot_seen')) {
                     const unread = document.getElementById('ecoBotUnreadDot');
                     if (unread) {

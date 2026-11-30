@@ -1254,6 +1254,16 @@ namespace MiotoCarRental.Endpoints
 
                 if (booking.Status == BookingStatus.Pending || booking.Status == BookingStatus.AwaitingPayment)
                 {
+                    if (!string.IsNullOrWhiteSpace(booking.AppliedCouponCode))
+                    {
+                        var refundCoupon = await db.DiscountCoupons.FirstOrDefaultAsync(c => c.Code == booking.AppliedCouponCode);
+                        if (refundCoupon != null && refundCoupon.UsedCount > 0)
+                        {
+                            refundCoupon.UsedCount -= 1;
+                        }
+                        booking.AppliedCouponCode = null;
+                    }
+
                     booking.Status = BookingStatus.Cancelled;
                     booking.CancellationReason = string.IsNullOrWhiteSpace(reason) 
                         ? "Chủ xe bận / từ chối nhận chuyến thuê." 
@@ -1284,12 +1294,12 @@ namespace MiotoCarRental.Endpoints
                 if (!int.TryParse(userIdStr, out int hostId)) return Results.Redirect("/Account/Login");
 
                 var myVehicleIds = await db.Vehicles.Where(v => v.HostId == hostId).Select(v => v.Id).ToListAsync();
-                var grossList = await db.Bookings
+                var grossRows = await db.Bookings
                     .Where(b => myVehicleIds.Contains(b.VehicleId) &&
                                 (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress || b.Status == BookingStatus.Completed))
-                    .Select(b => b.TotalAmount)
+                    .Select(b => new { b.TotalAmount, b.ExtraKmFee, b.ExtraOtherFee })
                     .ToListAsync();
-                var totalGross = grossList.Sum();
+                var totalGross = grossRows.Sum(x => x.TotalAmount + x.ExtraKmFee + x.ExtraOtherFee);
 
                 var hostNet = Math.Round(totalGross * 0.85m, 0);
                 var usedList = await db.HostPayoutRequests
@@ -1544,6 +1554,17 @@ namespace MiotoCarRental.Endpoints
                 var booking = await db.Bookings.FindAsync(bookingId);
                 if (booking != null)
                 {
+                    if ((booking.Status == BookingStatus.Pending || booking.Status == BookingStatus.AwaitingPayment) &&
+                        !string.IsNullOrWhiteSpace(booking.AppliedCouponCode))
+                    {
+                        var refundCoupon = await db.DiscountCoupons.FirstOrDefaultAsync(c => c.Code == booking.AppliedCouponCode);
+                        if (refundCoupon != null && refundCoupon.UsedCount > 0)
+                        {
+                            refundCoupon.UsedCount -= 1;
+                        }
+                        booking.AppliedCouponCode = null;
+                    }
+
                     booking.Status = BookingStatus.Cancelled;
                     booking.CancellationReason = string.IsNullOrWhiteSpace(reason) ? "Admin hủy đơn theo yêu cầu kiểm duyệt." : reason.Trim();
                     var blockedDates = await db.CalendarBlockeds.Where(c => c.BookingId == bookingId).ToListAsync();
