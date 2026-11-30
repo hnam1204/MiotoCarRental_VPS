@@ -19,6 +19,8 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+        .ecobot-no-scrollbar::-webkit-scrollbar { display: none; }
+        .ecobot-no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
 <body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col justify-between overflow-x-hidden">
@@ -432,7 +434,7 @@
     </header>
 
     <!-- Floating Toast Notifications (Top Right) -->
-    <div id="toastContainer" class="fixed top-20 right-4 sm:right-6 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
+    <div id="toastContainer" class="fixed top-20 right-4 sm:right-6 z-[80] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
         @if (TempData["SuccessMessage"] != null)
         {
             <div class="pointer-events-auto bg-white border-l-4 border-emerald-500 rounded-xl p-4 shadow-xl flex items-start gap-3 transition-all duration-300 transform translate-x-0">
@@ -729,7 +731,7 @@
             </div>
             <div class="hidden sm:block text-left leading-tight pr-0.5">
                 <span class="text-[10px] text-emerald-100 font-semibold block">Tư vấn CSDL 24/7</span>
-                <span class="text-xs font-extrabold tracking-tight block">Hỏi EcoBot AI</span>
+                <span id="ecoBotFabLabel" class="text-xs font-extrabold tracking-tight block">Hỏi EcoBot AI</span>
             </div>
             <span id="ecoBotUnreadDot" class="hidden absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-rose-500 text-white text-[10px] font-black items-center justify-center ring-2 ring-white shadow">1</span>
         </button>
@@ -768,18 +770,18 @@
             <!-- Danh sách tin nhắn -->
             <div id="ecoBotMessages" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/80 text-xs"></div>
 
-            <!-- Thanh câu hỏi gợi ý nhanh 1 chạm -->
-            <div id="ecoBotSuggestions" class="px-3 py-2 bg-white border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap shrink-0">
-                <button type="button" onclick="sendEcoBotQuick('Xe học sinh miễn A1 dưới 85k')" class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition shrink-0">
+            <!-- Thanh câu hỏi gợi ý nhanh 1 chạm (Tự động dàn dòng gọn gàng, không sinh thanh cuộn ngang) -->
+            <div id="ecoBotSuggestions" class="px-3 py-2 bg-white border-t border-slate-100 flex flex-wrap items-center gap-1.5 shrink-0">
+                <button type="button" onclick="sendEcoBotQuick('Xe học sinh miễn A1 dưới 85k')" class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition cursor-pointer">
                     🛵 Xe học sinh &lt;85k
                 </button>
-                <button type="button" onclick="sendEcoBotQuick('Xe pin trâu đi phượt Vũng Tàu')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 text-[11px] font-semibold transition shrink-0">
+                <button type="button" onclick="sendEcoBotQuick('Xe pin trâu đi phượt Vũng Tàu')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 text-[11px] font-semibold transition cursor-pointer">
                     🏔️ Xe đi phượt xa
                 </button>
-                <button type="button" onclick="sendEcoBotQuick('Mã giảm giá hôm nay')" class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-500 hover:text-white text-amber-800 border border-amber-200 text-[11px] font-semibold transition shrink-0">
+                <button type="button" onclick="sendEcoBotQuick('Mã giảm giá hôm nay')" class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-500 hover:text-white text-amber-800 border border-amber-200 text-[11px] font-semibold transition cursor-pointer">
                     🎟️ Săn mã giảm giá
                 </button>
-                <button type="button" onclick="sendEcoBotQuick('Kiểm tra đơn & EcoPoints của tôi')" class="px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200 text-[11px] font-semibold transition shrink-0">
+                <button type="button" onclick="sendEcoBotQuick('Kiểm tra đơn & EcoPoints của tôi')" class="px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200 text-[11px] font-semibold transition cursor-pointer">
                     📋 Đơn &amp; EcoPoints
                 </button>
             </div>
@@ -864,7 +866,19 @@
 
                     let couponsHtml = '';
                     if (coupons.length > 0) {
-                        couponsHtml = `<div class="space-y-1.5 pt-1.5">` + coupons.map(c => `
+                        let savedSet = [];
+                        try {
+                            savedSet = JSON.parse(localStorage.getItem('ecobike_saved_vouchers') || '[]').map(x => String(x).toUpperCase());
+                        } catch { }
+
+                        couponsHtml = `<div class="space-y-1.5 pt-1.5">` + coupons.map(c => {
+                            const codeUpper = String(c.code || '').toUpperCase();
+                            const isSaved = savedSet.includes(codeUpper);
+                            const btnHtml = isSaved
+                                ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold shrink-0 flex items-center gap-1"><i class="bi bi-check2"></i> Đã lưu</span>`
+                                : `<button type="button" onclick="copyBotCoupon('${escapeHtml(c.code)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shrink-0 transition cursor-pointer">Lưu mã</button>`;
+
+                            return `
                             <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-amber-50/80 border border-dashed border-amber-300">
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5">
@@ -873,12 +887,9 @@
                                     </div>
                                     <p class="text-[10px] text-slate-600 truncate mt-0.5">${escapeHtml(c.title)}</p>
                                 </div>
-                                <button type="button" onclick="copyBotCoupon('${escapeHtml(c.code)}')"
-                                        class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shrink-0 transition cursor-pointer">
-                                    Lưu mã
-                                </button>
-                            </div>
-                        `).join('') + `</div>`;
+                                ${btnHtml}
+                            </div>`;
+                        }).join('') + `</div>`;
                     }
 
                     let actionsHtml = '';
@@ -912,25 +923,40 @@
                 if (!bar || !Array.isArray(suggestions) || suggestions.length === 0) return;
                 bar.innerHTML = suggestions.map(s => `
                     <button type="button" onclick="sendEcoBotQuick('${escapeHtml(s).replace(/'/g, "\\'")}')"
-                            class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition shrink-0 cursor-pointer">
+                            class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition cursor-pointer">
                         ${escapeHtml(s)}
                     </button>
                 `).join('');
             }
 
             window.copyBotCoupon = function (code) {
+                const box = document.getElementById('ecoBotMessages');
+                const prevScroll = box ? box.scrollTop : 0;
+                const upper = String(code || '').toUpperCase();
                 try {
                     const saved = JSON.parse(localStorage.getItem('ecobike_saved_vouchers') || '[]');
-                    if (!saved.includes(code)) {
-                        saved.push(code);
+                    if (!saved.includes(upper)) {
+                        saved.push(upper);
                         localStorage.setItem('ecobike_saved_vouchers', JSON.stringify(saved));
                     }
                 } catch { }
-                if (navigator.clipboard) navigator.clipboard.writeText(code);
+                if (navigator.clipboard) navigator.clipboard.writeText(upper);
+                renderMessages();
+                if (box) box.scrollTop = prevScroll;
+                if (typeof window.syncSavedVouchersUI === 'function') {
+                    try { window.syncSavedVouchersUI(); } catch { }
+                }
                 if (typeof window.showToast === 'function') {
-                    window.showToast('success', 'Đã lưu vào Ví Voucher', 'Mã ' + code + ' đã được sao chép sẵn sàng áp dụng!');
+                    window.showToast('success', 'Đã lưu vào Ví Voucher', 'Mã ' + upper + ' đã được sao chép sẵn sàng áp dụng!');
                 }
             };
+
+            function syncFabOpenState(isOpen) {
+                const icon = document.getElementById('ecoBotFabIcon');
+                const label = document.getElementById('ecoBotFabLabel');
+                if (icon) icon.className = isOpen ? 'bi bi-x-lg text-lg' : 'bi bi-robot text-xl';
+                if (label) label.textContent = isOpen ? 'Thu gọn chat' : 'Hỏi EcoBot AI';
+            }
 
             window.toggleEcoBot = async function () {
                 const panel = document.getElementById('ecoBotPanel');
@@ -940,6 +966,7 @@
                 const willOpen = panel.classList.contains('hidden');
                 if (willOpen) {
                     panel.classList.remove('hidden');
+                    syncFabOpenState(true);
                     if (unread) unread.classList.add('hidden');
                     sessionStorage.setItem('ecobike_bot_seen', '1');
 
@@ -952,6 +979,7 @@
                     setTimeout(() => document.getElementById('ecoBotInput')?.focus(), 100);
                 } else {
                     panel.classList.add('hidden');
+                    syncFabOpenState(false);
                 }
             };
 
