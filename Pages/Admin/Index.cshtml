@@ -546,7 +546,7 @@
                     {
                         @foreach (var b in Model.Bookings)
                         {
-                            var platformFee = b.Status == BookingStatus.Cancelled ? 0m : b.TotalAmount * 0.15m;
+                            var platformFee = b.Status == BookingStatus.Cancelled ? 0m : b.GrossTotalAmount * 0.15m;
                             <tr class="hover:bg-slate-50/80 admin-searchable-row">
                                 <td class="py-3.5 px-6 font-mono text-xs font-bold text-slate-800">#@b.BookingCode</td>
                                 <td class="py-3.5 px-4">
@@ -562,7 +562,7 @@
                                     <div class="text-slate-400">@b.TotalDays ngày &bull; Cọc: @b.DepositAmount.ToString("N0")đ</div>
                                 </td>
                                 <td class="py-3.5 px-4">
-                                    <div class="font-bold text-slate-900">@b.TotalAmount.ToString("N0")đ</div>
+                                    <div class="font-bold text-slate-900">@b.GrossTotalAmount.ToString("N0")đ</div>
                                     <div class="text-[11px] font-semibold text-emerald-700">Phí sàn (15%): +@platformFee.ToString("N0")đ</div>
                                 </td>
                                 <td class="py-3.5 px-4">

@@ -1377,6 +1377,49 @@ public sealed class SecurityAndBookingTests : IDisposable
         Assert.Contains("EcoPoints", userStatus.ReplyHtml);
     }
 
+    [Fact]
+    public async Task AdminAndHostRevenue_ReconcileGrossTotalIncludingExtraKmAndLowBatteryFees()
+    {
+        var host = new User { FullName = "Host Rev", Email = "hostrev@test.vn", Phone = "0933111222", Role = UserRole.Host };
+        var renter = new User { FullName = "Renter Rev", Email = "renterrev@test.vn", Phone = "0933444555", Role = UserRole.Renter };
+        _db.Users.AddRange(host, renter);
+        await _db.SaveChangesAsync();
+
+        var vehicle = new Vehicle { HostId = host.Id, Brand = "VinFast", Model = "Feliz S", LicensePlate = "59-F8 111.22", PricePerDay = 130000, Address = "Q1", City = "TP. Hồ Chí Minh" };
+        _db.Vehicles.Add(vehicle);
+        await _db.SaveChangesAsync();
+
+        var b = new Booking
+        {
+            BookingCode = "EB-REV-SYNC",
+            RenterId = renter.Id,
+            VehicleId = vehicle.Id,
+            StartTime = DateTime.UtcNow.AddDays(-2),
+            EndTime = DateTime.UtcNow,
+            TotalDays = 2,
+            TotalAmount = 290000m,
+            ExtraKmFee = 50000m,
+            ExtraOtherFee = 30000m,
+            Status = BookingStatus.Completed
+        };
+        _db.Bookings.Add(b);
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(370000m, b.GrossTotalAmount);
+
+        var adminVm = new AdminDashboardViewModel(_db);
+        await adminVm.OnGetAsync();
+        Assert.Equal(370000m, adminVm.TotalRevenue);
+
+        var hostCtx = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, host.Id.ToString()), new Claim(ClaimTypes.Role, "Host") }, "Test"))
+        };
+        var hostVm = new HostDashboardViewModel(_db) { PageContext = new PageContext { HttpContext = hostCtx } };
+        await hostVm.OnGetAsync();
+        Assert.Equal(370000m, hostVm.TotalRevenue);
+    }
+
     public void Dispose()
     {
         _db.Dispose();

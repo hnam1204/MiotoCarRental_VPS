@@ -58,11 +58,11 @@ namespace MiotoCarRental.ViewModels
                     : Math.Max(40, b.TotalDays * 45));
             PlatformCo2SavedKg = Math.Round(PlatformGreenKm * 0.075, 1);
             PlatformFuelLitersSaved = Math.Round(PlatformGreenKm * 0.022, 1);
-            var revenueAmounts = await _context.Bookings
+            var revenueRows = await _context.Bookings
                 .Where(b => b.Status == BookingStatus.Completed || b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress)
-                .Select(b => b.TotalAmount)
+                .Select(b => new { b.TotalAmount, b.ExtraKmFee, b.ExtraOtherFee })
                 .ToListAsync();
-            TotalRevenue = revenueAmounts.Sum();
+            TotalRevenue = revenueRows.Sum(x => x.TotalAmount + x.ExtraKmFee + x.ExtraOtherFee);
             PendingLicenseCount = await _context.Users.CountAsync(u => u.DriverLicenseStatus == DriverLicenseStatus.Pending || u.DriverLicenseStatus == DriverLicenseStatus.Unverified);
             TotalUsers = await _context.Users.CountAsync();
             PendingLicenseUsers = await _context.Users

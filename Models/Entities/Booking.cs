@@ -59,10 +59,14 @@ namespace MiotoCarRental.Models.Entities
         public string? CancellationReason { get; set; }
         public string? DeliveryAddress { get; set; }
         public string? CustomerNote { get; set; }
+        public string? AppliedCouponCode { get; set; }
         public string? RenterSignatureData { get; set; }
         public DateTime? ContractSignedAt { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+        public decimal GrossTotalAmount => TotalAmount + ExtraKmFee + ExtraOtherFee;
 
         // Navigation
         public ICollection<Review> Reviews { get; set; } = new List<Review>();

@@ -266,7 +266,7 @@
                     <tbody class="divide-y divide-slate-200 text-sm">
                         @foreach (var b in incomingBookings)
                         {
-                            var netHost = b.TotalAmount * 0.85m;
+                            var netHost = b.GrossTotalAmount * 0.85m;
                             <tr class="hover:bg-slate-50/80 host-searchable-row">
                                 <td class="py-3.5 px-6 font-mono text-xs font-bold text-slate-800">#@b.BookingCode</td>
                                 <td class="py-3.5 px-4">
@@ -296,7 +296,7 @@
                                 </td>
                                 <td class="py-3.5 px-4">
                                     <div class="font-bold text-emerald-700">+@netHost.ToString("N0")đ</div>
-                                    <div class="text-[11px] text-slate-400">Tổng đơn: @b.TotalAmount.ToString("N0")đ</div>
+                                    <div class="text-[11px] text-slate-400">Tổng đơn: @b.GrossTotalAmount.ToString("N0")đ</div>
                                 </td>
                                 <td class="py-3.5 px-4">
                                     @switch (b.Status)

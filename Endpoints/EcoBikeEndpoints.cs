@@ -167,7 +167,7 @@ namespace MiotoCarRental.Endpoints
             {
                 var vehicles = await db.Vehicles.ToListAsync();
                 var bookings = await db.Bookings.ToListAsync();
-                var totalGmv = bookings.Where(b => b.Status != BookingStatus.Cancelled).Sum(b => b.TotalAmount);
+                var totalGmv = bookings.Where(b => b.Status != BookingStatus.Cancelled).Sum(b => b.GrossTotalAmount);
                 return Results.Ok(new
                 {
                     Architecture = "ReactJS Frontend (ClientApp) + ASP.NET Core 9.0 Web API + 3-Layer Services",
@@ -661,6 +661,7 @@ namespace MiotoCarRental.Endpoints
                             dbBooking.RentalFee = Math.Max(0, dbBooking.RentalFee - discountAmount);
                             dbBooking.TotalAmount = dbBooking.RentalFee + dbBooking.InsuranceFee + dbBooking.DeliveryFee;
                             dbBooking.DepositAmount = Math.Round(dbBooking.TotalAmount * 0.3m, 0);
+                            dbBooking.AppliedCouponCode = dbCoupon.Code;
                             dbCoupon.UsedCount += 1;
                             await db.SaveChangesAsync();
 
@@ -719,12 +720,22 @@ namespace MiotoCarRental.Endpoints
                 decimal newTotalAmount = newRentalFee + booking.InsuranceFee + booking.DeliveryFee;
                 decimal newDepositAmount = Math.Round(newTotalAmount * 0.3m, 0);
 
-                // Chỉ cộng lượt dùng nếu đơn hàng trước đó chưa giảm giá
-                if (booking.RentalFee >= originalRentalFee)
+                // Hoàn lại lượt dùng của mã cũ nếu đơn hàng đổi sang mã mới, tránh làm mất lượt voucher 1 lần
+                var prevCode = booking.AppliedCouponCode?.Trim().ToUpperInvariant();
+                if (!string.Equals(prevCode, code, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (!string.IsNullOrEmpty(prevCode))
+                    {
+                        var prevCoupon = await db.DiscountCoupons.FirstOrDefaultAsync(c => c.Code == prevCode);
+                        if (prevCoupon != null && prevCoupon.UsedCount > 0)
+                        {
+                            prevCoupon.UsedCount -= 1;
+                        }
+                    }
                     dbCoupon.UsedCount += 1;
                 }
 
+                booking.AppliedCouponCode = dbCoupon.Code;
                 booking.RentalFee = newRentalFee;
                 booking.TotalAmount = newTotalAmount;
                 booking.DepositAmount = newDepositAmount;
@@ -734,7 +745,7 @@ namespace MiotoCarRental.Endpoints
                 return Results.Redirect($"/Bookings/Details/{bookingId}?voucher={code}");
             }).DisableAntiforgery();
 
-            app.MapPost("/Bookings/RemoveVoucher", [Authorize] async (HttpContext http, MiotoDbContext db, [FromForm] int bookingId) =>
+            app.MapPost("/Bookings/RemoveVoucher", [Authorize] async (HttpContext http, MiotoDbContext db, [FromForm] int bookingId, [FromForm] string? voucherCode) =>
             {
                 var userIdStr = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
                 if (!int.TryParse(userIdStr, out int currentUserId)) return Results.Redirect("/Account/Login");
@@ -748,12 +759,23 @@ namespace MiotoCarRental.Endpoints
 
                 if (booking.Status == BookingStatus.Pending || booking.Status == BookingStatus.AwaitingPayment)
                 {
+                    var codeToRefund = (!string.IsNullOrWhiteSpace(booking.AppliedCouponCode) ? booking.AppliedCouponCode : voucherCode)?.Trim().ToUpperInvariant();
+                    if (!string.IsNullOrEmpty(codeToRefund))
+                    {
+                        var oldCoupon = await db.DiscountCoupons.FirstOrDefaultAsync(c => c.Code == codeToRefund);
+                        if (oldCoupon != null && oldCoupon.UsedCount > 0)
+                        {
+                            oldCoupon.UsedCount -= 1;
+                        }
+                    }
+
                     decimal originalRentalFee = booking.Vehicle != null ? booking.Vehicle.PricePerDay * booking.TotalDays : booking.RentalFee;
+                    booking.AppliedCouponCode = null;
                     booking.RentalFee = originalRentalFee;
                     booking.TotalAmount = originalRentalFee + booking.InsuranceFee + booking.DeliveryFee;
                     booking.DepositAmount = Math.Round(booking.TotalAmount * 0.3m, 0);
                     await db.SaveChangesAsync();
-                    SetTempMessage(http, "SuccessMessage", "Đã gỡ mã ưu đãi và khôi phục đơn giá gốc cho đơn hàng.");
+                    SetTempMessage(http, "SuccessMessage", "Đã gỡ mã ưu đãi, hoàn lại lượt sử dụng voucher và khôi phục đơn giá gốc.");
                 }
                 return Results.Redirect($"/Bookings/Details/{bookingId}");
             }).DisableAntiforgery();
@@ -1106,6 +1128,16 @@ namespace MiotoCarRental.Endpoints
                 {
                     SetTempMessage(http, "ErrorMessage", "Chỉ có thể hủy đơn khi chưa đặt cọc hoặc chưa bắt đầu hành trình.");
                     return Results.Redirect($"/Bookings/Details/{bookingId}");
+                }
+
+                if (!string.IsNullOrWhiteSpace(booking.AppliedCouponCode))
+                {
+                    var refundCoupon = await db.DiscountCoupons.FirstOrDefaultAsync(c => c.Code == booking.AppliedCouponCode);
+                    if (refundCoupon != null && refundCoupon.UsedCount > 0)
+                    {
+                        refundCoupon.UsedCount -= 1;
+                    }
+                    booking.AppliedCouponCode = null;
                 }
 
                 booking.Status = BookingStatus.Cancelled;

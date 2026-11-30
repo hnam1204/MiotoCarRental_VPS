@@ -231,7 +231,7 @@ namespace MiotoCarRental.ViewModels
 
             var totalGross = IncomingBookings
                 .Where(b => b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Completed || b.Status == BookingStatus.InProgress)
-                .Sum(b => b.TotalAmount);
+                .Sum(b => b.GrossTotalAmount);
 
             TotalRevenue = totalGross;
             HostNetEarnings = Math.Round(totalGross * 0.85m, 0);

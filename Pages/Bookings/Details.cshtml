@@ -9,7 +9,7 @@
 
     // Xử lý thông tin mã ưu đãi (Voucher) động từ cơ sở dữ liệu
     var activeCoupons = this.Model.ActiveCoupons;
-    var appliedVoucher = Request.Query["voucher"].ToString().Trim().ToUpperInvariant();
+    var appliedVoucher = (!string.IsNullOrWhiteSpace(Model.AppliedCouponCode) ? Model.AppliedCouponCode : Request.Query["voucher"].ToString()).Trim().ToUpperInvariant();
     string voucherTitle = "";
     decimal originalRentalFee = Model.Vehicle != null ? Model.Vehicle.PricePerDay * Model.TotalDays : Model.RentalFee;
     decimal effectiveRentalFee = Model.RentalFee;
@@ -223,6 +223,7 @@
                     {
                         <form action="/Bookings/RemoveVoucher" method="post" class="shrink-0">
                             <input type="hidden" name="bookingId" value="@Model.Id" />
+                            <input type="hidden" name="voucherCode" value="@appliedVoucher" />
                             <button type="submit" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs px-3 py-2.5 rounded-xl transition shadow-xs h-full flex items-center" title="Bỏ áp dụng mã voucher">
                                 Hủy mã
                             </button>

@@ -858,6 +858,7 @@ namespace MiotoCarRental.Data
                         "DepositPaidAt",
                         "DeliveryAddress",
                         "CustomerNote",
+                        "AppliedCouponCode",
                         "RenterSignatureData",
                         "ContractSignedAt"
                     };
