@@ -721,10 +721,46 @@
     <!-- =====================================================================
          TRỢ LÝ ẢO AI ECOBOT NỔI GÓC MÀN HÌNH (KẾT NỐI TRỰC TIẾP CSDL SQLITE)
          ===================================================================== -->
+    @{
+        object botFallbackVehicles = Array.Empty<object>();
+        object botFallbackCoupons = Array.Empty<object>();
+        try
+        {
+            botFallbackVehicles = NavDb.Vehicles
+                .Where(v => v.Status == VehicleStatus.Active)
+                .ToList()
+                .OrderBy(v => v.PricePerDay)
+                .Select(v => new
+                {
+                    id = v.Id,
+                    name = $"{v.Brand} {v.Model}",
+                    city = v.City,
+                    batteryRangeKm = v.BatteryRangeKm,
+                    requiresLicenseA1 = v.RequiresLicenseA1,
+                    pricePerDay = v.PricePerDay,
+                    thumbnailUrl = v.ThumbnailUrl ?? "/images/vehicles/evo200.png",
+                    highlightTag = !v.RequiresLicenseA1 ? "Miễn bằng A1" : $"Pin {v.BatteryRangeKm}km"
+                })
+                .ToList();
+
+            botFallbackCoupons = NavDb.DiscountCoupons
+                .Where(c => c.IsActive && c.BadgeLabel != "HỘ CHIẾU XANH")
+                .OrderByDescending(c => c.DiscountPercent)
+                .Take(3)
+                .Select(c => new
+                {
+                    code = c.Code,
+                    title = c.Title,
+                    discountPercent = c.DiscountPercent
+                })
+                .ToList();
+        }
+        catch { }
+    }
     <div id="ecoBotRoot" class="no-print">
         <!-- Nút bấm mở Chatbot góc dưới bên phải -->
         <button type="button" id="ecoBotFab" onclick="toggleEcoBot()"
-                class="fixed bottom-5 right-5 z-40 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-full p-3.5 sm:px-4 sm:py-3 shadow-2xl border-2 border-white/80 flex items-center gap-2.5 transition-all duration-200 hover:scale-105 cursor-pointer group">
+                class="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-full p-3 sm:px-4 sm:py-3 shadow-2xl border-2 border-white/80 flex items-center gap-2.5 transition-all duration-200 hover:scale-105 cursor-pointer group">
             <div class="relative flex items-center justify-center">
                 <i id="ecoBotFabIcon" class="bi bi-robot text-xl"></i>
                 <span class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-300 rounded-full ring-2 ring-emerald-700 animate-pulse"></span>
@@ -738,59 +774,59 @@
 
         <!-- Cửa sổ hội thoại EcoBot -->
         <div id="ecoBotPanel"
-             class="hidden fixed bottom-20 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[400px] h-[540px] max-h-[78vh] bg-white rounded-3xl shadow-2xl border border-emerald-200 flex flex-col overflow-hidden transition-all duration-200">
-            <!-- Header -->
-            <div class="bg-gradient-to-r from-emerald-700 via-teal-600 to-emerald-700 px-4 py-3.5 text-white flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center text-lg shadow-xs">
+             class="hidden fixed bottom-16 sm:bottom-20 right-3 sm:right-6 z-50 w-[calc(100vw-1.5rem)] sm:w-[395px] h-[520px] max-h-[76vh] bg-white rounded-3xl shadow-2xl border border-emerald-200 flex flex-col overflow-hidden transition-all duration-200">
+            <!-- Header gọn gàng trên cả khung hẹp ngang -->
+            <div class="bg-gradient-to-r from-emerald-700 via-teal-600 to-emerald-700 px-3.5 py-2.5 text-white flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-white/20 border border-white/30 flex items-center justify-center text-base shadow-xs shrink-0">
                         <i class="bi bi-robot text-amber-200"></i>
                     </div>
-                    <div>
+                    <div class="min-w-0">
                         <div class="flex items-center gap-1.5">
-                            <h4 class="text-sm font-black tracking-tight text-white">Trợ lý EcoBot AI</h4>
-                            <span class="text-[9px] font-bold bg-amber-300 text-slate-900 px-1.5 py-0.5 rounded">LIVE DB</span>
+                            <h4 class="text-xs sm:text-sm font-black tracking-tight text-white truncate">Trợ lý EcoBot AI</h4>
+                            <span class="text-[9px] font-bold bg-amber-300 text-slate-900 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">LIVE DB</span>
                         </div>
-                        <p class="text-[11px] text-emerald-100 flex items-center gap-1">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-ping"></span> Hiểu tiếng Việt có dấu &amp; không dấu
+                        <p class="text-[10px] text-emerald-100 truncate">
+                            Hiểu tiếng Việt có dấu &amp; không dấu
                         </p>
                     </div>
                 </div>
-                <div class="flex items-center gap-1">
+                <div class="flex items-center gap-0.5 shrink-0">
                     <button type="button" onclick="resetEcoBotChat()" title="Làm mới hội thoại"
-                            class="w-8 h-8 rounded-xl hover:bg-white/15 text-emerald-100 hover:text-white flex items-center justify-center transition">
-                        <i class="bi bi-arrow-counterclockwise text-sm"></i>
+                            class="w-7 h-7 rounded-lg hover:bg-white/15 text-emerald-100 hover:text-white flex items-center justify-center transition">
+                        <i class="bi bi-arrow-counterclockwise text-xs"></i>
                     </button>
                     <button type="button" onclick="toggleEcoBot()" title="Thu gọn cửa sổ"
-                            class="w-8 h-8 rounded-xl hover:bg-white/15 text-emerald-100 hover:text-white flex items-center justify-center transition">
-                        <i class="bi bi-chevron-down text-sm"></i>
+                            class="w-7 h-7 rounded-lg hover:bg-white/15 text-emerald-100 hover:text-white flex items-center justify-center transition">
+                        <i class="bi bi-chevron-down text-xs"></i>
                     </button>
                 </div>
             </div>
 
-            <!-- Danh sách tin nhắn -->
-            <div id="ecoBotMessages" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/80 text-xs"></div>
+            <!-- Danh sách tin nhắn (min-h-0 đảm bảo ô nhập dưới cùng không bao giờ bị đẩy khuất) -->
+            <div id="ecoBotMessages" class="flex-1 min-h-0 overflow-y-auto p-3 space-y-2.5 bg-slate-50/80 text-xs"></div>
 
-            <!-- Thanh câu hỏi gợi ý nhanh 1 chạm (Tự động dàn dòng gọn gàng, không sinh thanh cuộn ngang) -->
-            <div id="ecoBotSuggestions" class="px-3 py-2 bg-white border-t border-slate-100 flex flex-wrap items-center gap-1.5 shrink-0">
-                <button type="button" onclick="sendEcoBotQuick('Xe học sinh miễn A1 dưới 85k')" class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition cursor-pointer">
+            <!-- Thanh câu hỏi gợi ý nhanh 1 chạm -->
+            <div id="ecoBotSuggestions" class="px-2.5 py-1.5 max-h-[60px] overflow-y-auto ecobot-no-scrollbar bg-white border-t border-slate-100 flex flex-wrap items-center gap-1 shrink-0">
+                <button type="button" onclick="sendEcoBotQuick('Xe học sinh miễn A1 dưới 85k')" class="px-2 py-1 rounded-full bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-800 border border-emerald-200 text-[10px] sm:text-[11px] font-semibold transition cursor-pointer">
                     🛵 Xe học sinh &lt;85k
                 </button>
-                <button type="button" onclick="sendEcoBotQuick('Xe pin trâu đi phượt Vũng Tàu')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 text-[11px] font-semibold transition cursor-pointer">
+                <button type="button" onclick="sendEcoBotQuick('Xe pin trâu đi phượt Vũng Tàu')" class="px-2 py-1 rounded-full bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 text-[10px] sm:text-[11px] font-semibold transition cursor-pointer">
                     🏔️ Xe đi phượt xa
                 </button>
-                <button type="button" onclick="sendEcoBotQuick('Mã giảm giá hôm nay')" class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-500 hover:text-white text-amber-800 border border-amber-200 text-[11px] font-semibold transition cursor-pointer">
+                <button type="button" onclick="sendEcoBotQuick('Mã giảm giá hôm nay')" class="px-2 py-1 rounded-full bg-amber-50 hover:bg-amber-500 hover:text-white text-amber-800 border border-amber-200 text-[10px] sm:text-[11px] font-semibold transition cursor-pointer">
                     🎟️ Săn mã giảm giá
                 </button>
-                <button type="button" onclick="sendEcoBotQuick('Kiểm tra đơn & EcoPoints của tôi')" class="px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200 text-[11px] font-semibold transition cursor-pointer">
+                <button type="button" onclick="sendEcoBotQuick('Kiểm tra đơn & EcoPoints của tôi')" class="px-2 py-1 rounded-full bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200 text-[10px] sm:text-[11px] font-semibold transition cursor-pointer">
                     📋 Đơn &amp; EcoPoints
                 </button>
             </div>
 
             <!-- Ô nhập tin nhắn -->
-            <form onsubmit="submitEcoBotForm(event)" class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-2 shrink-0">
+            <form onsubmit="submitEcoBotForm(event)" class="p-2 bg-white border-t border-slate-200 flex items-center gap-1.5 shrink-0">
                 <input type="text" id="ecoBotInput" autocomplete="off"
-                       placeholder="Hỏi xe dưới 90k ở TP.HCM, mã giảm giá..."
-                       class="flex-1 bg-slate-100 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-emerald-600 transition" />
+                       placeholder="Hỏi xe dưới 90k, mã giảm giá..."
+                       class="flex-1 min-w-0 bg-slate-100 border border-slate-200 rounded-2xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white focus:border-emerald-600 transition" />
                 <button type="submit" id="ecoBotSendBtn"
                         class="w-9 h-9 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-sm transition shrink-0 cursor-pointer">
                     <i class="bi bi-send-fill text-xs"></i>
@@ -802,8 +838,45 @@
     <script>
         (function () {
             const STORAGE_KEY = 'ecobike_bot_u_@navUserId';
+            const FALLBACK_VEHICLES = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(botFallbackVehicles));
+            const FALLBACK_COUPONS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(botFallbackCoupons));
             let chatHistory = [];
             let isBotBusy = false;
+
+            function normVi(s) {
+                return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+            }
+
+            function buildOfflineFallbackReply(question) {
+                const q = normVi(question);
+                if (!q) {
+                    return {
+                        replyHtml: 'Xin chào! Mình là <strong>EcoBot AI</strong> 👋 Hãy chọn gợi ý bên dưới hoặc nhập dòng xe bạn cần tìm nhé!'
+                    };
+                }
+                if (q.includes('giam gia') || q.includes('voucher') || q.includes('khuyen mai')) {
+                    return {
+                        replyHtml: 'Các mã ưu đãi đang mở trên sàn EcoBike (dữ liệu đệm nội bộ):',
+                        coupons: FALLBACK_COUPONS
+                    };
+                }
+                let list = FALLBACK_VEHICLES.slice();
+                if (q.includes('hoc sinh') || q.includes('mien a1') || q.includes('khong bang')) {
+                    list = list.filter(v => !v.requiresLicenseA1);
+                }
+                const mPrice = q.match(/(\d{2,3})\s*k/);
+                if (mPrice) {
+                    const maxP = parseInt(mPrice[1], 10) * 1000;
+                    list = list.filter(v => v.pricePerDay <= maxP);
+                }
+                if (q.includes('phuot') || q.includes('xa')) {
+                    list.sort((a, b) => b.batteryRangeKm - a.batteryRangeKm);
+                }
+                return {
+                    replyHtml: `EcoBot gợi ý nhanh <strong>${Math.min(3, list.length)} mẫu xe phù hợp</strong> cho bạn:`,
+                    vehicles: list.slice(0, 3)
+                };
+            }
 
             function loadBotHistory() {
                 try {
@@ -1042,7 +1115,7 @@
                 } catch {
                     chatHistory.push({
                         role: 'bot',
-                        payload: { replyHtml: 'Kết nối tạm gián đoạn, bạn vui lòng thử lại sau giây lát nhé!' }
+                        payload: buildOfflineFallbackReply(question)
                     });
                 } finally {
                     isBotBusy = false;
